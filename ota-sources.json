@@ -7,9 +7,9 @@
   },
   "monsteridle": {
     "repo": "monster-idle",
-    "commit": "7159210131e93ca7e07c88fc921e5d4fc8bc5336",
+    "commit": "fea78ff11aa2f3d9d34dfec9d41dc7012fcc9230",
     "dirty": true,
-    "builtAt": "2026-12-04T00:11:16.905Z"
+    "builtAt": "2026-12-04T00:25:13.859Z"
   },
   "toilet.html": {
     "repo": "urgent-toilet-game",
