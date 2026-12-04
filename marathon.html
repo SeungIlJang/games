@@ -147,7 +147,7 @@
 <div class="ov" id="title">
   <h1 style="font-size:34px">🏃 모두의 마라톤</h1>
   <p id="titleSub">오늘은 어떻게 달려볼까요?</p>
-  <div id="verLine" style="font-size:11px;opacity:.6;margin-top:-4px;padding:6px 14px">v5.3 · 개발자 모드(튜토리얼·HUD 다이어트)</div>
+  <div id="verLine" style="font-size:11px;opacity:.6;margin-top:-4px;padding:6px 14px">v5.4 · 광고 재개(튜토리얼·HUD 다이어트)</div>
   <div id="hero" style="display:none;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:360px">
     <div class="mode" id="heroStart" style="background:linear-gradient(135deg,#ffffff,#ffe6ee);border-color:#ffb3cb;width:100%"><b class="mi">🏁</b><b>첫 레이스 시작</b><small>서울 코스에서 20명과 함께 달려요<br>조작은 달리면서 하나씩 알려드릴게요</small></div>
     <button class="pill" id="heroMore" style="flex:none;background:#eef3f8;color:var(--txt);box-shadow:none;padding:9px 18px;font-size:13px">먼저 둘러볼게요</button>
@@ -1899,10 +1899,10 @@ newRace(); showTitle(); requestAnimationFrame(loop);
 // ================= AdMob (Capacitor 네이티브=실제 광고 / 웹=없음) =================
 // AdMob 앱 ca-app-pub-9017259597860535~8543702321 (AndroidManifest 의 APPLICATION_ID 와 같아야 한다)
 const AD_USE_TEST = typeof navigator!=='undefined' && /MSAdsTest/.test(navigator.userAgent); // 테스트 트랙 빌드(capacitor.config appendUserAgent 에 MSAdsTest)면 구글 테스트 광고 → 눌러도 계정 무영향
-const ADS_ENABLED=false; // ⚠️ 광고 전면 중단 (2026-11-03 ~ 2026-12-02 AdMob 계정 정지)
+const ADS_ENABLED=true; // 2026-12-04 재개 (2026-11-03 ~ 12-02 AdMob 계정 정지로 꺼 두었음)
 // 이 값 하나만 false면 배너·전면·리워드가 전부 나가지 않는다. SDK 초기화도 건너뛴다.
 // 리워드 버튼은 그대로 동작한다 — 광고 없이 보상이 지급된다.
-// 12/2 이후 되살리려면 true 로 바꿔 다시 배포하면 된다(다른 설정은 손대지 않았다).
+// 다시 끄려면 false 로 바꿔 배포하면 된다.
 // 실광고를 직접 누르면 계정이 정지된다(2026-11-02 실제로 29일 정지됨). 테스트는 반드시 테스트 트랙 빌드로 한다.
 // _REAL 이 비어 있으면 광고 호출 자체를 건너뛴다(빈 adId 로 요청하지 않음).
 const AD_BANNER_TEST='ca-app-pub-3940256099942544/6300978111', AD_BANNER_REAL='ca-app-pub-9017259597860535/9699378034';
@@ -1914,7 +1914,7 @@ const AD_REWARD  = !ADS_ENABLED ? '' : (AD_USE_TEST ? AD_REWARD_TEST : AD_REWARD
 let admobReady=false, bannerShown=false, interCount=0;
 function admob(){ const C=window.Capacitor; return (C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.AdMob)?C.Plugins.AdMob:null; }
 function adSafeBottom(){ try{ const p=document.createElement('div'); p.style.cssText='position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(p); const h=Math.round(p.getBoundingClientRect().height); p.remove(); return h; }catch(e){ return 0; } }
-(async function(){ if(!ADS_ENABLED) return; const A=admob(); if(!A) return; try{ await A.initialize({initializeForTesting:AD_USE_TEST}); admobReady=true; adBanner(); }catch(e){} })();
+(async function(){ if(!ADS_ENABLED) return; const A=admob(); if(!A) return; try{ await A.initialize({initializeForTesting:AD_USE_TEST}); admobReady=true; adBanner(); adPreloadInter(); }catch(e){} })();
 function adSetBannerH(h){ const nh=Math.max(0,Math.round(h||0)); if(nh!==AD_BANNER_H){ AD_BANNER_H=nh; document.documentElement.style.setProperty('--adH',nh+'px'); resize(); } }
 async function adBanner(){ const A=admob(); if(!AD_BANNER||!A||bannerShown) return; bannerShown=true;
   // 배너 실제 높이를 받아 게임영역을 줄임(버튼 가림 방지). 이벤트 못 받으면 추정치 사용.
@@ -1923,21 +1923,41 @@ async function adBanner(){ const A=admob(); if(!AD_BANNER||!A||bannerShown) retu
        // 이벤트가 안 와도 최소 공간 확보(적응형 배너 ≈ 50~60dp + 안전영역)
        setTimeout(()=>{ if(AD_BANNER_H<40) adSetBannerH(56+adSafeBottom()); }, 600);
   }catch(e){ bannerShown=false; } }
-async function adInterstitial(){ const A=admob(); if(!AD_INTER||!(admobReady&&A)) return; try{ await A.prepareInterstitial({adId:AD_INTER,isTesting:AD_USE_TEST}); await A.showInterstitial(); }catch(e){} }
-// 게임오버 때 광고 자주 안 뜨게 3판마다 1회
-function adMaybeInter(){ interCount++; if(interCount%3===0) adInterstitial(); }
-// 리워드 광고: 보상 콜백. 네이티브 없으면 즉시 지급(웹 테스트)
-function adReward(cb){ const A=admob();
-  if(AD_REWARD&&admobReady&&A){ (async()=>{ try{ await A.prepareRewardVideoAd({adId:AD_REWARD,isTesting:AD_USE_TEST}); const r=await A.showRewardVideoAd(); if(r&&(r.type||r.rewarded!==false)) cb(); else cb(); }catch(e){ cb(); } })(); }
-  else { cb(); }
-}
+// 전면 광고: 미리 받아 두고, 결과창을 '떠날 때'(다시 달리기·코스 선택 등을 누른 순간)에만 보여 준다.
+//   결과창이 뜬 직후에 광고가 끼어들면 버튼을 누르려던 손가락이 광고를 누르게 된다(실수 클릭 = 무효 트래픽 → 계정 정지 사유).
+let interLoaded=false, interBusy=false, interDue=false;
+async function adPreloadInter(){ const A=admob(); if(!AD_INTER||!admobReady||!A||interLoaded||interBusy) return; interBusy=true;
+  try{ await A.prepareInterstitial({adId:AD_INTER,isTesting:AD_USE_TEST}); interLoaded=true; }catch(e){} interBusy=false; }
+// 결과창 3번에 1번. 첫 3판(racesN<3)은 광고 없이 게임에 익숙해지게 둔다
+function adMaybeInter(){ interCount++; if(interCount%3===0&&racesN()>=3) interDue=true; adPreloadInter(); }
+function adListen(A,ev,fn,bag){ try{ Promise.resolve(A.addListener(ev,fn)).then(l=>{ bag.push(l); if(bag.closed&&l&&l.remove) l.remove(); }).catch(()=>{}); }catch(e){} }
+function adUnlisten(bag){ bag.closed=true; bag.forEach(l=>{ try{ l&&l.remove&&l.remove(); }catch(e){} }); }
+function adMute(on){ try{ if(actx){ if(on) actx.suspend(); else actx.resume(); } }catch(e){} }
+function adLeaveGate(e){ const b=e.target&&e.target.closest&&e.target.closest('button'); const A=admob();
+  if(!b||!interDue||!interLoaded||!A) return; if(b.classList.contains('adRwdBtn')||b.id==='certBtn'||b.id==='sendBtn') return;   // 결과창을 떠나지 않는 버튼
+  e.preventDefault(); e.stopImmediatePropagation(); interDue=false; interLoaded=false;
+  const bag=[]; let done=false; const go=()=>{ if(done)return; done=true; adUnlisten(bag); adMute(false); b.click(); adPreloadInter(); };
+  adListen(A,'interstitialAdDismissed',go,bag); adListen(A,'interstitialAdFailedToShow',go,bag);
+  adMute(true); try{ Promise.resolve(A.showInterstitial()).catch(go); }catch(x){ go(); } }
+["result","rresult"].forEach(id=>{ const o=document.getElementById(id); if(o) o.addEventListener('click',adLeaveGate,true); });
+// 리워드 광고: 끝까지 봐서 보상 이벤트가 온 경우에만 지급. 광고가 꺼져 있거나 웹이면 그냥 지급(광고가 없으니)
+function adReward(ok,fail){ const A=admob();
+  if(!AD_REWARD||!A){ ok(); return; }
+  if(!admobReady){ fail&&fail('load'); return; }
+  const bag=[]; let got=false, done=false; const fin=why=>{ if(done)return; done=true; adUnlisten(bag); adMute(false); if(got) ok(); else fail&&fail(why); };
+  adListen(A,'onRewardedVideoAdReward',()=>{ got=true; },bag);
+  adListen(A,'onRewardedVideoAdDismissed',()=>setTimeout(()=>fin('skip'),300),bag);   // 보상 이벤트가 닫힘보다 늦게 오는 기기 대비
+  adListen(A,'onRewardedVideoAdFailedToShow',()=>fin('load'),bag);
+  (async()=>{ try{ await A.prepareRewardVideoAd({adId:AD_REWARD,isTesting:AD_USE_TEST}); adMute(true); await A.showRewardVideoAd(); }catch(e){ fin('load'); } })(); }
 // finish()/rFinish() 래핑 → 결과창 뜰 때 전면광고 + 리워드(코인2배) 버튼 삽입
 function adAddRewardBtn(ovId, getEarned, grant){
   const ov=document.getElementById(ovId); if(!ov) return;
   let b=ov.querySelector('.adRwdBtn');
   if(!b){ b=document.createElement('button'); b.className='btn adRwdBtn'; b.style.cssText='background:linear-gradient(135deg,#ffd23f,#ff9f1c);color:#5a3a00;font-weight:900'; const first=ov.querySelector('button'); ov.insertBefore(b, first||null); }
   b.disabled=false; b.textContent='🎬 광고 보고 코인 2배';
-  b.onclick=()=>{ b.disabled=true; adReward(()=>{ const e=getEarned()||0; if(e>0){ coins+=e; store.set('mv2_coins',coins); grant&&grant(e); } b.textContent='✅ 코인 +'+(e||0); }); };
+  b.onclick=()=>{ b.disabled=true; b.textContent='⏳ 광고 불러오는 중…';
+    adReward(()=>{ const e=getEarned()||0; if(e>0){ coins+=e; store.set('mv2_coins',coins); grant&&grant(e); } b.textContent='✅ 코인 +'+(e||0); },
+      why=>{ b.disabled=false; b.textContent=why==='skip'?'🎬 끝까지 봐야 받아요 · 다시 보기':'🎬 광고를 못 불러왔어요 · 다시 시도'; }); };
 }
 if(typeof finish==='function'){ const _fin=finish; finish=function(){ const r=_fin.apply(this,arguments); try{ const e=Math.max(0,Math.round((NTOT+1-finalRank)*80/NTOT)); setTimeout(()=>{ adAddRewardBtn('result',()=>e); adMaybeInter(); },1150); }catch(x){} return r; }; }
 if(typeof rFinish==='function'){ const _rfin=rFinish; rFinish=function(){ const r=_rfin.apply(this,arguments); try{ setTimeout(()=>{ adAddRewardBtn('rresult',()=>{ try{ return Math.round((rs&&rs.score||0)/1500);}catch(e){return 0;} }); adMaybeInter(); },1150); }catch(x){} return r; }; }
