@@ -1,9 +1,9 @@
 {
   "linedefense": {
     "repo": "share-tower-defense",
-    "commit": "b330cf45a44f4c8e0297955973910ea2615c4626",
+    "commit": "bb8e5f0364cb34a00dee44ce802b35dde687c5ea",
     "dirty": false,
-    "builtAt": "2026-11-25T04:21:35.086Z"
+    "builtAt": "2026-12-04T00:21:15.399Z"
   },
   "monsteridle": {
     "repo": "monster-idle",
