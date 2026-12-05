@@ -162,6 +162,9 @@ function vib(m){ try{navigator.vibrate&&navigator.vibrate(m);}catch(e){} }
 // ===== AdMob (Capacitor 앱에서만 동작, 웹/터널은 무시) =====
 // 출시 절차: AdMob에서 광고단위 3종을 만들어 _REAL 에 채운다.
 // _REAL 이 비어 있으면 showBanner/showInterstitial/리워드가 호출 자체를 건너뛴다(빈 adId 로 요청하지 않음).
+// iOS 는 AdMob 앱이 따로다(모두의 라이더 iOS: ca-app-pub-9017259597860535~6131338548 — Info.plist 의 GADApplicationIdentifier 와 같아야 한다).
+// 같은 파일을 안드로이드·iOS 가 함께 받으므로 플랫폼을 보고 실유닛을 고른다.
+const AD_IOS = (function(){ try{ const C=window.Capacitor; return !!(C&&C.getPlatform&&C.getPlatform()==='ios'); }catch(e){ return false; } })();
 const AD_USE_TEST = typeof navigator!=='undefined' && /MSAdsTest/.test(navigator.userAgent); // 테스트 트랙 빌드(capacitor.config appendUserAgent 에 MSAdsTest)면 구글 테스트 광고 → 눌러도 계정 무영향
 const ADS_ENABLED=true;  // 광고 ON. 사고 시 false 로 내리면 전 광고가 즉시 멈춘다(2026-11-03~12-02 계정 정지 때 사용)
 // 이 값 하나만 false면 배너·전면·리워드가 전부 나가지 않는다. SDK 초기화도 건너뛴다.
@@ -169,9 +172,9 @@ const ADS_ENABLED=true;  // 광고 ON. 사고 시 false 로 내리면 전 광고
 // 12/2 이후 되살리려면 true 로 바꿔 다시 배포하면 된다(다른 설정은 손대지 않았다).
 // 실유닛: AdMob 앱 ca-app-pub-9017259597860535~2745227539
 // 실광고를 직접 누르면 계정이 정지된다(2026-11-02 실제로 29일 정지됨). 테스트는 반드시 테스트 트랙 빌드로 한다.
-const AD_BANNER_TEST='ca-app-pub-3940256099942544/6300978111', AD_BANNER_REAL='ca-app-pub-9017259597860535/3298268010';
-const AD_INTER_TEST ='ca-app-pub-3940256099942544/1033173712', AD_INTER_REAL ='ca-app-pub-9017259597860535/3924953970';
-const AD_REWARD_TEST='ca-app-pub-3940256099942544/5224354917', AD_REWARD_REAL='ca-app-pub-9017259597860535/2124165029';  // 리워드(시간/코인/힌트)
+const AD_BANNER_TEST='ca-app-pub-3940256099942544/6300978111', AD_BANNER_REAL=(AD_IOS?'ca-app-pub-9017259597860535/3236922759':'ca-app-pub-9017259597860535/3298268010');
+const AD_INTER_TEST ='ca-app-pub-3940256099942544/1033173712', AD_INTER_REAL =(AD_IOS?'ca-app-pub-9017259597860535/1080377751':'ca-app-pub-9017259597860535/3924953970');
+const AD_REWARD_TEST='ca-app-pub-3940256099942544/5224354917', AD_REWARD_REAL=(AD_IOS?'ca-app-pub-9017259597860535/3505175203':'ca-app-pub-9017259597860535/2124165029');  // 리워드(시간/코인/힌트)
 const AD_BANNER  = !ADS_ENABLED ? '' : (AD_USE_TEST ? AD_BANNER_TEST : AD_BANNER_REAL);
 const AD_INTER   = !ADS_ENABLED ? '' : (AD_USE_TEST ? AD_INTER_TEST  : AD_INTER_REAL);
 const AD_REWARD  = !ADS_ENABLED ? '' : (AD_USE_TEST ? AD_REWARD_TEST : AD_REWARD_REAL);
