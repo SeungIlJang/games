@@ -14,8 +14,8 @@
   @keyframes tk{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
   /* 힌트는 버튼 바 바로 위(8px)에 붙인다. 바 높이 53px + 바 하단여백(16 / 배너 72).
      예전엔 화면 하단 기준 고정값이라, 배너가 있으면 필드 안으로 25px 들어가 플레이를 가렸다. */
-  #hint{position:fixed;bottom:calc(78px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;z-index:3;font-size:15px;font-weight:800;color:#ffe;pointer-events:none;min-height:22px;text-shadow:0 2px 8px rgba(0,0,0,.6);padding:0 16px}
-  #bar{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:0;right:0;z-index:4;display:flex;gap:8px;justify-content:center;padding:0 12px}
+  #hint{position:fixed;bottom:calc(78px + env(safe-area-inset-bottom,0px) + var(--bh,0px));left:0;right:0;text-align:center;z-index:3;font-size:15px;font-weight:800;color:#ffe;pointer-events:none;min-height:22px;text-shadow:0 2px 8px rgba(0,0,0,.6);padding:0 16px}
+  #bar{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px) + var(--bh,0px));left:0;right:0;z-index:4;display:flex;gap:8px;justify-content:center;padding:0 12px}
   .btn{background:#ff7a3a;color:#fff;border:none;border-radius:16px;padding:14px 20px;font-size:17px;font-weight:800;box-shadow:0 5px 0 #c2521f;cursor:pointer}
   .btn.g{background:#2ec77a;box-shadow:0 5px 0 #1c8a52}
   .btn.d{background:#31405e;box-shadow:0 5px 0 #1b243a}
@@ -23,14 +23,15 @@
   .btn.sm{padding:11px 15px;font-size:14px;border-radius:13px}
   .btn:disabled{opacity:.4}
   .btn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.4)}
-  #ver{position:fixed;left:8px;bottom:calc(2px + env(safe-area-inset-bottom,0px));font-size:10px;color:#42506a;z-index:6}
-  body.has-banner #bar{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
-  body.has-banner #hint{bottom:calc(134px + env(safe-area-inset-bottom,0px))}
-  body.has-banner #start,body.has-banner #over,body.has-banner #shopUI,body.has-banner #runover{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+  #ver{position:fixed;left:8px;bottom:calc(2px + env(safe-area-inset-bottom,0px) + var(--bh,0px));font-size:10px;color:#42506a;z-index:6}
+  /* 배너가 차지하는 높이만큼 하단 UI 를 통째로 올린다. 올리는 양은 --bh(실제 배너 높이 + 여유).
+     고정값으로 두면 안 된다 — 앵커 적응형 배너는 화면 높이에 따라 32/50/90dp 로 달라지고,
+     720dp 넘는 요즘 폰은 90dp 라 50dp 로 가정하면 버튼 아랫부분이 광고에 덮인다.
+     덮인 자리를 누르면 광고가 눌린다(무효 트래픽 → 2026-11-03 계정 29일 정지의 원인). */
+  #start,#over,#shopUI,#runover{padding-bottom:calc(22px + env(safe-area-inset-bottom,0px) + var(--bh,0px))}
   /* 배너는 웹뷰를 덮는다. 비교뷰의 닫기 버튼이 그 위로 올라오지 않으면
      아래쪽을 눌렀을 때 광고가 눌린다(무효 트래픽 → 계정 정지 원인). #bar 와 같은 높이로 맞춘다. */
-  #ansClose{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:11}
-  body.has-banner #ansClose{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+  #ansClose{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px) + var(--bh,0px));left:50%;transform:translateX(-50%);z-index:11}
   .flash{position:fixed;left:50%;top:34%;transform:translateX(-50%);font-size:32px;font-weight:900;z-index:8;pointer-events:none;text-align:center;white-space:nowrap;animation:fl 1.1s ease-out forwards}
   @keyframes fl{0%{opacity:0;transform:translate(-50%,14px) scale(.7)}18%{opacity:1;transform:translate(-50%,-4px) scale(1.12)}100%{opacity:0;transform:translate(-50%,-60px) scale(1)}}
   #hearts{font-size:17px;letter-spacing:3px;min-height:22px;margin-top:2px}
@@ -197,7 +198,19 @@ async function resumeBannerAfterRun(){ const C=window.Capacitor;
   if(!bannerHidden||!(C&&C.Plugins&&C.Plugins.AdMob)) return;
   bannerHidden=false;
   try{ await C.Plugins.AdMob.resumeBanner(); }catch(e){} }
-async function showBanner(){ const C=window.Capacitor; if(!AD_BANNER||!(C&&C.Plugins&&C.Plugins.AdMob)||bannerShown) return; bannerShown=true; try{document.body.classList.add('has-banner');}catch(e){} try{ await C.Plugins.AdMob.showBanner({adId:AD_BANNER,adSize:'BANNER',position:'BOTTOM_CENTER',margin:safeBottomInset(),isTesting:AD_USE_TEST}); }catch(e){ bannerShown=false; try{document.body.classList.remove('has-banner');}catch(e2){} } }
+// 배너는 웹뷰를 '덮기' 때문에 innerHeight 가 줄지 않는다. 비워줄 양을 직접 계산해 --bh 로 넘긴다.
+const BANNER_GUARD=6;   // 광고 가장자리에 UI 가 닿지 않게 두는 여유
+// SizeChanged 가 오기 전까지 쓰는 추정치. 앵커 적응형 배너 높이 규칙:
+// 화면 400dp 미만 32 / 400~720dp 50 / 720dp 초과 90
+function estimateBannerH(){ const h=window.innerHeight||0; return h>720?90:(h>=400?50:32); }
+function applyBannerH(px){ const bh=Math.max(0,Math.round(px||0));
+  try{ document.documentElement.style.setProperty('--bh', (bh>0?bh+BANNER_GUARD:0)+'px'); }catch(e){} }
+async function showBanner(){ const C=window.Capacitor; if(!AD_BANNER||!(C&&C.Plugins&&C.Plugins.AdMob)||bannerShown) return; bannerShown=true;
+  applyBannerH(estimateBannerH());   // 먼저 추정치로 비워 두고
+  try{ C.Plugins.AdMob.addListener('bannerAdSizeChanged', info=>{ if(info&&info.height>0) applyBannerH(info.height); }); }catch(e){}   // 실제 높이가 오면 교체
+  try{document.body.classList.add('has-banner');}catch(e){}
+  try{ await C.Plugins.AdMob.showBanner({adId:AD_BANNER,adSize:'ADAPTIVE_BANNER',position:'BOTTOM_CENTER',margin:safeBottomInset(),isTesting:AD_USE_TEST}); }
+  catch(e){ bannerShown=false; applyBannerH(0); try{document.body.classList.remove('has-banner');}catch(e2){} } }
 async function showInterstitial(){ const C=window.Capacitor; if(!AD_INTER||!(admobReady&&C&&C.Plugins&&C.Plugins.AdMob)) return; try{ await C.Plugins.AdMob.prepareInterstitial({adId:AD_INTER,isTesting:AD_USE_TEST}); await C.Plugins.AdMob.showInterstitial(); }catch(e){} }
 // 리워드 광고: 보상 지급 여부 반환. 웹/미설정 시 true(바로 보상)로 폴백.
 async function showRewarded(){ const C=window.Capacitor; if(!AD_REWARD||!(admobReady&&C&&C.Plugins&&C.Plugins.AdMob)) return true; try{ await C.Plugins.AdMob.prepareRewardVideoAd({adId:AD_REWARD,isTesting:AD_USE_TEST}); const r=await C.Plugins.AdMob.showRewardVideoAd(); return !!r; }catch(e){ return false; } }
