@@ -425,7 +425,7 @@ function gripBarRect(){
 }
 function showcase(){ return {x:W/2, y:H*0.56}; }                               // 획득 인형을 크게 보여주는 자리
 let prizeDoll=null, prizeT=0, prizeNew=false, prizeDexN=0;   // 배출구로 나온 인형(획득 연출 동안 유지)
-let state='start';           // start|aimX|aimY|drop|result
+let state='start';           // start|buff|pick|aimX|aimY|aimS|drop|result
 let dolls=[];                // 화면 배치된 인형들
 let target=-1;               // 목표 인형 index(dolls)
 let candN=0;                 // v3.6: dolls 앞쪽 candN개가 '고를 수 있는 후보'
@@ -1634,9 +1634,17 @@ function renderMeta(){
 
 // ── 배너광고 ──
 let bannerShown=false, bannerCreated=false;
+// 배너를 띄워도 되는 화면인지 한 곳에서 판정한다 (v3.7 패치, 2026-12-07).
+// 플레이 중에는 화면 아무 데나 탭하면 조작이 되므로, 하단에 배너가 깔리면
+// 그 탭이 그대로 광고 클릭이 된다(오클릭 → 무효 트래픽 위험).
+// 예전엔 initAds2 의 800ms 타이머가 상태를 보지 않아서, 로드 직후 바로
+// '뽑으러 가기'를 누르면 startRound 의 hideBanner 가 "아직 배너 없음"이라며
+// 조기 리턴하고 그 뒤 타이머가 플레이 중에 배너를 띄웠다.
+// 호출하는 쪽을 하나씩 고치는 대신 여기서 막는다 — 앞으로 어디서 부르든 안전하다.
+function bannerOk(){ return state==='start' || state==='result'; }
 // 제스처 바(홈 인디케이터) 높이만큼 배너를 띄운다. viewport-fit=cover 필요.
 function safeBottomInset(){ try{ const p=document.createElement('div'); p.style.cssText='position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(p); const h=Math.round(p.getBoundingClientRect().height); p.remove(); return h; }catch(e){ return 0; } }
-async function showBanner(){ const C=window.Capacitor; if(!AD_BANNER||!(C&&C.Plugins&&C.Plugins.AdMob)||bannerShown) return; bannerShown=true; try{document.body.classList.add('has-banner');}catch(e){} const _A=C.Plugins.AdMob; const _opt={adId:AD_BANNER,adSize:'BANNER',position:'BOTTOM_CENTER',margin:safeBottomInset(),isTesting:AD_USE_TEST}; try{ if(bannerCreated){ try{ await _A.resumeBanner(); }catch(_e){ await _A.showBanner(_opt); } } else { await _A.showBanner(_opt); bannerCreated=true; } }catch(e){ bannerShown=false; try{document.body.classList.remove('has-banner');}catch(e2){} } }
+async function showBanner(){ const C=window.Capacitor; if(!AD_BANNER||!bannerOk()||!(C&&C.Plugins&&C.Plugins.AdMob)||bannerShown) return; bannerShown=true; try{document.body.classList.add('has-banner');}catch(e){} const _A=C.Plugins.AdMob; const _opt={adId:AD_BANNER,adSize:'BANNER',position:'BOTTOM_CENTER',margin:safeBottomInset(),isTesting:AD_USE_TEST}; try{ if(bannerCreated){ try{ await _A.resumeBanner(); }catch(_e){ await _A.showBanner(_opt); } } else { await _A.showBanner(_opt); bannerCreated=true; } }catch(e){ bannerShown=false; try{document.body.classList.remove('has-banner');}catch(e2){} } }
 async function hideBanner(){ const C=window.Capacitor; if(!(C&&C.Plugins&&C.Plugins.AdMob)||!bannerShown) return; bannerShown=false; try{document.body.classList.remove('has-banner');}catch(e){} try{ await C.Plugins.AdMob.hideBanner(); }catch(e){} }
 
 // ── 공유(바이럴) ──
