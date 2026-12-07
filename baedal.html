@@ -185,6 +185,18 @@ const AD_REWARD  = !ADS_ENABLED ? '' : (AD_USE_TEST ? AD_REWARD_TEST : AD_REWARD
 let admobReady=false, bannerShown=false, interCount=0, adUsedThisStage=false, dblUsedThisStage=false;
 function safeBottomInset(){ try{ const p=document.createElement('div'); p.style.cssText='position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(p); const h=Math.round(p.getBoundingClientRect().height); p.remove(); return h; }catch(e){ return 0; } }
 (async function(){ if(!ADS_ENABLED) return; try{ const C=window.Capacitor; if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.AdMob){ await C.Plugins.AdMob.initialize({initializeForTesting:AD_USE_TEST}); admobReady=true; showBanner(); } }catch(e){} })();
+// 주행 중에는 배너를 내린다. 하단이 비어 있어 화면이 넓어지고, 빨리감기 탭이
+// 배너 근처에서 일어나는 것도 막는다.
+// ⚠️ hideBanner 뒤에 showBanner 를 부르면 영영 안 보인다. 반드시 resumeBanner 로 되살린다.
+let bannerHidden=false;
+async function hideBannerForRun(){ const C=window.Capacitor;
+  if(!bannerShown||bannerHidden||!(C&&C.Plugins&&C.Plugins.AdMob)) return;
+  bannerHidden=true;
+  try{ await C.Plugins.AdMob.hideBanner(); }catch(e){ bannerHidden=false; } }
+async function resumeBannerAfterRun(){ const C=window.Capacitor;
+  if(!bannerHidden||!(C&&C.Plugins&&C.Plugins.AdMob)) return;
+  bannerHidden=false;
+  try{ await C.Plugins.AdMob.resumeBanner(); }catch(e){} }
 async function showBanner(){ const C=window.Capacitor; if(!AD_BANNER||!(C&&C.Plugins&&C.Plugins.AdMob)||bannerShown) return; bannerShown=true; try{document.body.classList.add('has-banner');}catch(e){} try{ await C.Plugins.AdMob.showBanner({adId:AD_BANNER,adSize:'BANNER',position:'BOTTOM_CENTER',margin:safeBottomInset(),isTesting:AD_USE_TEST}); }catch(e){ bannerShown=false; try{document.body.classList.remove('has-banner');}catch(e2){} } }
 async function showInterstitial(){ const C=window.Capacitor; if(!AD_INTER||!(admobReady&&C&&C.Plugins&&C.Plugins.AdMob)) return; try{ await C.Plugins.AdMob.prepareInterstitial({adId:AD_INTER,isTesting:AD_USE_TEST}); await C.Plugins.AdMob.showInterstitial(); }catch(e){} }
 // 리워드 광고: 보상 지급 여부 반환. 웹/미설정 시 true(바로 보상)로 폴백.
@@ -360,7 +372,7 @@ function routeLen(seq){ let L=0,p=start; for(const i of seq){ L+=dist(p,nodes[i]
 function segCross(a,b,c,d){ const ccw=(p,q,r)=>(r.y-p.y)*(q.x-p.x)-(q.y-p.y)*(r.x-p.x); const d1=ccw(a,b,c),d2=ccw(a,b,d),d3=ccw(c,d,a),d4=ccw(c,d,b); return ((d1>0)!==(d2>0))&&((d3>0)!==(d4>0)); }
 function updateCross(){ crossPairs=new Set(); const pts=[start,...order.map(i=>nodes[i])]; for(let i=0;i<pts.length-1;i++){ for(let j=i+1;j<pts.length-1;j++){ if(j===i||j===i+1||j===i-1) continue; if(segCross(pts[i],pts[i+1],pts[j],pts[j+1])){ crossPairs.add(i); crossPairs.add(j); } } } }
 
-function newStage(regen){ if(regen) genStage(); order=[]; pickedSet=new Set(); crossPairs=new Set(); scoot=null; parts=[]; runSpeed=1; state='plan';
+function newStage(regen){ resumeBannerAfterRun(); if(regen) genStage(); order=[]; pickedSet=new Set(); crossPairs=new Set(); scoot=null; parts=[]; runSpeed=1; state='plan';
   adUsedThisStage=false; dblUsedThisStage=false; mistakeAt=0; hintNode=-1; hintsLeft=upLv('sen');
   runEnded=false; $('runover').classList.add('hidden'); renderHearts();
   $('timeAdBtn').style.display='none'; $('dblBtn').style.display='none'; $('ansClose').style.display='none';
@@ -421,7 +433,7 @@ $('navBtn').onclick=()=>{ if(state!=='plan'||order.length===nodes.length) return
   hintNode=bestNext(mask,cur); hintPulse=0;
   $('hint').textContent='💡 지금 상황에서 가장 좋은 다음 목적지!'; tone(900,0.1,'triangle',0.08); vib(12); refreshBtns(); };
 
-function startRun(){ state='run'; runSpeed=1; hintNode=-1; $('hint').textContent='👆 화면을 탭하면 ⏩ 빨리감기'; $('timer').classList.remove('warn'); $('bar').classList.add('hidden'); refreshBtns();
+function startRun(){ state='run'; runSpeed=1; hintNode=-1; hideBannerForRun(); $('hint').textContent='👆 화면을 탭하면 ⏩ 빨리감기'; $('timer').classList.remove('warn'); $('bar').classList.add('hidden'); refreshBtns();
   scoot={path:[start,...order.map(i=>nodes[i])], seg:0, t:0, x:start.x, y:start.y, dist0:0, visited:0, carried:0, pickupDist:{}, carriedPairs:new Set(), myLen:routeLen(order)};
   lastMyOrder=order.slice(); tone(700,0.1,'sawtooth',0.09); vib([10,30]);
 }
@@ -444,7 +456,7 @@ function failTime(){ state='fail'; combo=0; runEnded=loseHeart(); $('shareBtn').
   $('retryBtn').style.display='block'; $('retryBtn').textContent='↺ 다시 도전'; $('nextBtn').style.display='none';
   $('timeAdBtn').style.display = adUsedThisStage ? 'none' : 'block'; $('timeAdBtn').textContent='📺 광고 보고 +20초';
   showOver(); }
-function failRun(node){ state='fail'; combo=0; runEnded=loseHeart(); $('timeAdBtn').style.display='none'; $('shareBtn').style.display='none'; $('dblBtn').style.display='none'; const col=PAIRCOL[node.pair], nx=node.x, ny=node.y; scoot=null;
+function failRun(node){ state='fail'; combo=0; resumeBannerAfterRun(); runEnded=loseHeart(); $('timeAdBtn').style.display='none'; $('shareBtn').style.display='none'; $('dblBtn').style.display='none'; const col=PAIRCOL[node.pair], nx=node.x, ny=node.y; scoot=null;
   flash('❌ 배달 실수!','#ff5a6e'); tone(150,0.4,'sawtooth',0.1); vib([40,60,40]); shake=18;
   for(let i=0;i<16;i++){const a=Math.random()*6.28,s=rnd(2,7);parts.push({x:nx,y:ny,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,life:1.1,c:'#ff5a6e',r:2+Math.random()*3});}
   flashSmall('❌',nx,ny-24);
@@ -461,7 +473,7 @@ function coinFor(stars,ratio){ const base=8+5*pairs;
   return Math.max(0, Math.round(base*starMul*comboMul*regMul)); }
 
 let lastCoin=0;
-function finishRun(myLen){ $('timeAdBtn').style.display='none'; $('bar').classList.add('hidden');
+function finishRun(myLen){ resumeBannerAfterRun(); $('timeAdBtn').style.display='none'; $('bar').classList.add('hidden');
   const [t3,t2]=thresholds(); const ratio=myLen/optLen;
   const stars = ratio<=t3?3 : ratio<=t2?2 : 1; const passed=stars>=2;
   state = passed?'result':'fail';
