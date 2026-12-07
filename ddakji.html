@@ -605,6 +605,7 @@ function gameOver(){
   $('overCont').style.display = continuedOnce ? 'none' : '';
   $('over').classList.remove('hidden');
   sfx.fail(); setTop();
+  try{ bannerShow(); }catch(e){}            // 런이 끝났으니 다시 올린다
 }
 function continueRun(){
   if(continuedOnce) return; continuedOnce=true;
@@ -613,6 +614,7 @@ function continueRun(){
     lives=1; runOver=false; $('over').classList.add('hidden');
     $('dexBtn').classList.remove('hidden'); $('shopBtnP').classList.remove('hidden');
     newRound(); setTop(); lastTs=performance.now();
+    try{ bannerHide(); }catch(e){}          // 이어하기 = 런 재개
   });
 }
 function startRun(){
@@ -621,6 +623,7 @@ function startRun(){
   $('over').classList.add('hidden'); $('start').classList.add('hidden');
   $('dexBtn').classList.remove('hidden'); $('shopBtnP').classList.remove('hidden'); $('coinHud').classList.remove('hidden');
   setTop(); newRound(); lastTs=performance.now();
+  try{ bannerHide(); }catch(e){}            // 플레이 중에는 배너를 내린다
 }
 function setReward(txt){ const b=$('rewardBtn'); b.textContent=txt; b.classList.remove('hidden'); }
 function endFlip(success){
@@ -689,7 +692,7 @@ const AD_REWARD  = !ADS_ENABLED ? '' : (AD_USE_TEST ? AD_REWARD_TEST : AD_REWARD
 let admobReady=false, bannerShown=false, interCount=0;
 function admob(){ const C=window.Capacitor; return (C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.AdMob)?C.Plugins.AdMob:null; }
 function safeBottomInset(){ try{ const p=document.createElement('div'); p.style.cssText='position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(p); const h=Math.round(p.getBoundingClientRect().height); p.remove(); return h; }catch(e){ return 0; } }
-(async function(){ if(!ADS_ENABLED) return; const A=admob(); if(!A) return; try{ await A.initialize({initializeForTesting:AD_USE_TEST}); admobReady=true; showBanner(); }catch(e){} })();
+(async function(){ if(!ADS_ENABLED) return; const A=admob(); if(!A) return; try{ await A.initialize({initializeForTesting:AD_USE_TEST}); admobReady=true; bannerShow(); }catch(e){} })();
 // 배너가 차지하는 높이만큼 하단 UI 전체를 올린다.
 // 배너는 웹뷰를 '덮기' 때문에 innerHeight 가 줄지 않는다 — 비워줄 양을 우리가 직접 알아야 한다.
 const BAR_BOTTOM_BASE=170;   // 배너 없을 때 파워바가 바닥에서 띄우는 높이
@@ -704,11 +707,33 @@ function applyBannerH(px){
   BAR_BOTTOM = BAR_BOTTOM_BASE + lift;
   try{ document.documentElement.style.setProperty('--bh', lift+'px'); }catch(e){}
 }
-async function showBanner(){ const A=admob(); if(!AD_BANNER||!A||bannerShown) return; bannerShown=true;
+// ★ 플레이 중에는 배너를 내린다 ★
+// 범위는 '라운드'가 아니라 '런 전체'다. 라운드마다 넣었다 뺐다 하면 금선·초록선이
+// 매판 25~96px 움직인다 — 그 위치에 손을 맞추는 게 이 게임의 전부라 그건 못 쓴다.
+// 그래서 런 시작에 한 번 내리고, 런이 끝나면 한 번 올린다.
+function inRun(){ return !(state==='start'||state==='over'); }
+let bannerCreated=false, bannerLastH=0;
+async function bannerHide(){ const A=admob(); if(!A||!bannerShown) return;
+  bannerShown=false; applyBannerH(0);                       // 레이아웃을 먼저 내려야 빈칸이 안 보인다
+  try{ await A.hideBanner(); }catch(e){} }
+async function bannerShow(){
+  // 가드는 여기 둔다. 호출부가 상태를 안 보고 불러도 플레이 중에는 안 뜬다.
+  if(inRun()) return;
+  return showBanner();
+}
+async function showBanner(){ const A=admob(); if(!AD_BANNER||!A||bannerShown) return;
+  if(inRun()) return;
+  bannerShown=true;
+  if(bannerCreated){                                        // 두 번째부터는 resumeBanner 다.
+    try{ await A.resumeBanner(); applyBannerH(bannerLastH||estimateBannerH()); }  // hideBanner 뒤에 showBanner 를
+    catch(e){ bannerShown=false; applyBannerH(0); }                               // 부르면 영영 안 보인다.
+    return;
+  }
   applyBannerH(estimateBannerH());                 // 먼저 추정치로 비워 두고
-  try{ A.addListener('bannerAdSizeChanged', info=>{ if(info&&info.height>0) applyBannerH(info.height); }); }catch(e){}  // 실제 높이가 오면 교체
+  // 실제 높이가 오면 교체. 내려가 있는 동안 온 값은 기억만 해 두고 다시 올릴 때 쓴다.
+  try{ A.addListener('bannerAdSizeChanged', info=>{ if(info&&info.height>0){ bannerLastH=info.height; if(bannerShown) applyBannerH(bannerLastH); } }); }catch(e){}
   try{ document.body.classList.add('has-banner'); }catch(e){}
-  try{ await A.showBanner({adId:AD_BANNER,adSize:'ADAPTIVE_BANNER',position:'BOTTOM_CENTER',margin:safeBottomInset(),isTesting:AD_USE_TEST}); }
+  try{ await A.showBanner({adId:AD_BANNER,adSize:'ADAPTIVE_BANNER',position:'BOTTOM_CENTER',margin:safeBottomInset(),isTesting:AD_USE_TEST}); bannerCreated=true; }
   catch(e){ bannerShown=false; applyBannerH(0); try{document.body.classList.remove('has-banner');}catch(e2){} } }
 async function showInterstitial(){ const A=admob(); if(!AD_INTER||!(admobReady&&A)) return;
   // 쿨다운에 막히면 그냥 거른다. 호출부가 '2회당 1회'라 다음 기회는 두 런 뒤 —
@@ -1200,7 +1225,8 @@ $('overAgain').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPro
 $('overHome').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation();
   interCount++; if(interCount%2===0) queueInterstitial();
   $('over').classList.add('hidden'); $('coinHud').classList.add('hidden'); state='start';
-  $('start').classList.remove('hidden'); if(bestStage>1) $('bstage').textContent='🏆 최고 스테이지 '+bestStage; });
+  $('start').classList.remove('hidden'); if(bestStage>1) $('bstage').textContent='🏆 최고 스테이지 '+bestStage;
+  try{ bannerShow(); }catch(e){} });            // 타이틀로 돌아왔으니 다시 올린다
 
 // ---- 글로벌 랭킹 (Firebase) ----
 function getUid(){ let u=localStorage.getItem('ddakji_uid'); if(!u){ u='d'+Math.random().toString(36).slice(2,10); localStorage.setItem('ddakji_uid',u); } return u; }
@@ -1250,6 +1276,7 @@ function startDuel(){ if(setupBet>coins) return; duel.on=true; duel.bet=setupBet
   $('duelSetup').classList.add('hidden'); $('duelResult').classList.add('hidden');
   $('dexBtn').classList.add('hidden'); $('shopBtnP').classList.add('hidden'); $('coinHud').classList.remove('hidden'); $('duelHud').classList.remove('hidden');
   setTop(); beginDuelTurn(); lastTs=performance.now();
+  try{ bannerHide(); }catch(e){}            // 대결도 런이다 — 내린다
 }
 function beginDuelTurn(){ duelAfter=null;
   if(duel.attacker==='P'){ foe=duel.oDak; attackerCols=duel.pDak.cols; attackerId=duel.pDak.id; }
@@ -1310,7 +1337,8 @@ function updateDuelHud(){ const dot=(n)=>'●'.repeat(n)+'○'.repeat(Math.max(0
 function exitDuel(){ duel.on=false; duelAfter=null; state='start'; interCount++; if(interCount%2===0) queueInterstitial();
   $('duelHud').classList.add('hidden'); $('duelResult').classList.add('hidden'); $('duelSetup').classList.add('hidden');
   $('dexBtn').classList.add('hidden'); $('shopBtnP').classList.add('hidden'); $('coinHud').classList.add('hidden');
-  $('start').classList.remove('hidden'); if(bestStage>1) $('bstage').textContent='🏆 최고 스테이지 '+bestStage; }
+  $('start').classList.remove('hidden'); if(bestStage>1) $('bstage').textContent='🏆 최고 스테이지 '+bestStage;
+  try{ bannerShow(); }catch(e){} }            // 대결 종료 → 타이틀
 $('duelBtn').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); openDuelSetup(); });
 $('duelCancelBtn').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); $('duelSetup').classList.add('hidden'); $('start').classList.remove('hidden'); });
 $('duelGoBtn').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); startDuel(); });
