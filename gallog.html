@@ -2401,9 +2401,11 @@ function stageClear(){
   // 전면광고: 10스테이지마다 1회 + 60초 최소 쿨다운
   //   쿨다운에 막히면 interCount 를 비우지 않으므로 다음 스테이지 클리어에서 다시 시도한다
   //   — '10스테이지마다'가 '최소 10스테이지 간격'으로 동작해 광고를 한 바퀴 통째로 건너뛰지 않는다.
+  //   실제 노출은 queueInterstitial() 이 '손가락이 떨어진 조용한 순간'까지 미룬다(오클릭 방지).
+  //   조용한 순간을 못 찾아 걸러지면 카운터도 그대로라 다음 클리어에서 다시 시도된다.
   interCount++;
   if(interCount>=INTER_EVERY_STAGES){ const _now=Date.now();
-    if(_now-lastInterTs>=INTER_COOLDOWN_MS){ showInterstitial(); lastInterTs=_now; interCount=0; } }
+    if(_now-lastInterTs>=INTER_COOLDOWN_MS){ queueInterstitial(()=>{ lastInterTs=Date.now(); interCount=0; }); } }
   if(stage>MAX_STAGE){ gameWin(); return; }
   banner=t('bnStage')+' '+stage+' / '+MAX_STAGE+' ▲'; bannerT=2.6; sfx.stageClear(); flashT=0.5; shake=Math.min(shake+6,14);
   // 남은 적·탄막 전부 소멸 (화면 정리)
@@ -4316,6 +4318,32 @@ let admobReady=false, interCount=0, lastInterTs=0; const INTER_COOLDOWN_MS=60000
 //   2.0배속이면 13스테이지마다 나갔다. 느리게 파는 사람이 광고를 3배 더 보는 구조라
 //   배속과 무관하게 10으로 고정했다. 100스테이지 완주 기준 10회다.
 const INTER_EVERY_STAGES=10;
+// ── 전면광고 오클릭 방지 (2026-12-07) ───────────────────────────────────────
+// 2026-12-05 전면광고 CTR 이 20.0%(10노출 2클릭)였다. 같은 기간 배너 1.7%, 보상형 0% —
+// 전면만의 문제다. 원인은 stageClear() 가 플레이 '도중'에 불린다는 것이다. 이 게임은
+// 화면을 끌어 기체를 움직이므로 손가락이 거의 항상 화면에 닿아 있고, 그 위로 전면광고가
+// 덮이면 손가락을 떼는 동작이 그대로 광고 클릭이 된다. 구글이 금지하는 '실수 클릭 유도'이고,
+// 이 계정은 2026-11-02 에 무효 클릭으로 이미 29일 정지됐다. 한 번 더 걸리면 영구 정지다.
+//
+// 규칙: 끌고 있는 손가락이 없고(dragging=false, touchId=null), 그 뒤로도
+// INTER_SAFE_QUIET_MS 동안 아무 입력이 없는 '조용한 순간'에만 띄운다. 그런 순간이
+// INTER_SAFE_WAIT_MS 안에 오지 않으면 이번 회차는 거른다 — 억지로 띄우지 않는다.
+// 쿨다운·카운터는 **실제로 띄운 때만** 리셋되므로, 걸러진 회차는 다음 스테이지 클리어에서
+// 다시 시도된다(광고를 한 바퀴 통째로 잃지 않는다).
+// ⚠️ showInterstitial() 을 직접 부르지 말 것. 반드시 queueInterstitial() 을 통한다.
+const INTER_SAFE_QUIET_MS=800, INTER_SAFE_WAIT_MS=6000;
+let _lastInputTs=0, _interQueued=false;
+for(const _ev of ['pointerdown','pointerup','pointercancel','touchstart','touchend','touchcancel','mousedown','mouseup'])
+  addEventListener(_ev, ()=>{ _lastInputTs=Date.now(); }, {capture:true, passive:true});
+function queueInterstitial(onShown){
+  if(_interQueued) return; _interQueued=true;
+  const deadline=Date.now()+INTER_SAFE_WAIT_MS;
+  const tick=()=>{
+    if(!dragging && touchId===null && (Date.now()-_lastInputTs)>=INTER_SAFE_QUIET_MS){
+      _interQueued=false; if(onShown) onShown(); showInterstitial(); return; }
+    if(Date.now()>deadline){ _interQueued=false; return; }   // 조용한 순간이 없으면 포기
+    setTimeout(tick,100); };
+  setTimeout(tick,100); }
 (async function initAdMob(){ if(!ADS_ENABLED) return;   // 광고를 끈 기간에는 SDK 초기화조차 하지 않는다
   try{ const C=window.Capacitor; if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.AdMob){ await C.Plugins.AdMob.initialize({initializeForTesting:AD_USE_TEST}); admobReady=true; if(typeof state==='undefined'||state!=='play') showBanner(); } }catch(e){ admobReady=false; } })();
 // 광고 대기/재생 오버레이 (멈춘 느낌 방지 — 준비 중 스피너·점 애니메이션 표시)
