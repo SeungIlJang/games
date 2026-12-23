@@ -83,6 +83,22 @@
   .ofs{display:flex;align-items:center;gap:6px;width:100%;max-width:360px;font-weight:800;font-size:14px;}
   .ofs .q{flex:0 0 44px;}
   #ofsTxt{flex:0 0 96px;text-align:center;}
+  .hpToc{display:flex;gap:6px;width:100%;max-width:380px;overflow-x:auto;padding:2px 0 6px;flex:0 0 auto;scrollbar-width:none;}
+  .hpToc::-webkit-scrollbar{display:none;}
+  .hpToc button{flex:0 0 auto;border:none;border-radius:999px;padding:7px 11px;font-size:12px;font-weight:800;background:#ffffffd9;color:#5f7186;cursor:pointer;}
+  .hpToc button.on{background:#4aa3ff;color:#fff;}
+  .hpCard{width:100%;max-width:380px;background:#fff;border-radius:20px;padding:16px 16px 14px;box-shadow:0 8px 24px #7fb0e033;text-align:left;flex:0 0 auto;}
+  .hpCard h2{margin:0 0 2px;font-size:21px;}
+  .hpCard .lead{font-size:13px;color:#5f7186;margin:0 0 10px;line-height:1.45;}
+  .hpDemo{background:linear-gradient(180deg,#dff1ff,#f4faff);border-radius:14px;padding:12px 8px;text-align:center;font-size:26px;line-height:1.5;margin-bottom:10px;}
+  .hpDemo small{display:block;font-size:11.5px;color:#5f7186;font-weight:700;line-height:1.35;margin-top:2px;}
+  .hpDemo .ln{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:800;color:#2b3a4a;border-top:2px dashed #b9d3ea;padding:3px 0;}
+  .hpDemo .ln:first-child{border-top:none;} .hpDemo .ln b{font-size:20px;}
+  .hpBar{height:14px;border-radius:7px;background:#dfe7ef;overflow:hidden;margin:4px 12px;} .hpBar i{display:block;height:100%;}
+  .hpCard ol{margin:0;padding-left:22px;font-size:14px;line-height:1.55;color:#2b3a4a;} .hpCard ol li{margin-bottom:5px;}
+  .hpCard ul{margin:0;padding-left:18px;font-size:14px;line-height:1.55;color:#2b3a4a;} .hpCard ul li{margin-bottom:5px;}
+  .hpTip{margin-top:10px;background:#fff6dc;border-radius:12px;padding:9px 11px;font-size:13px;line-height:1.5;color:#6b5200;}
+  .hpTip b{color:#b07a00;}
   .row3{display:flex;gap:8px;width:100%;max-width:360px;}
   .mini{flex:1;border:none;border-radius:14px;padding:11px 4px;font-size:14px;font-weight:900;background:#ffffffd9;color:var(--txt);box-shadow:0 4px 12px #7fb0e033;cursor:pointer;}
   .setrow{display:flex;align-items:center;gap:8px;width:100%;max-width:360px;font-weight:800;font-size:15px;}
@@ -133,6 +149,7 @@
   <h1>⏸ 일시정지</h1>
   <div class="row2"><button class="pill" id="sndTg">🔊 사운드</button><button class="pill" id="vibTg">📳 진동</button></div>
   <button class="btn" id="resumeBtn">계속하기 ▶</button>
+  <button class="btn sub" id="pauseHelp">📖 게임 방법</button>
   <button class="btn sub" id="quitBtn">그만두기 · 메뉴로</button>
 </div>
 
@@ -147,7 +164,7 @@
 <div class="ov" id="title">
   <h1 style="font-size:34px">🏃 모두의 마라톤</h1>
   <p id="titleSub">오늘은 어떻게 달려볼까요?</p>
-  <div id="verLine" style="font-size:11px;opacity:.6;margin-top:-4px;padding:6px 14px">v5.5 · 플레이 중 배너 숨김(튜토리얼·HUD 다이어트)</div>
+  <div id="verLine" style="font-size:11px;opacity:.6;margin-top:-4px;padding:6px 14px">v5.6 · 게임 방법(튜토리얼·HUD 다이어트)</div>
   <div id="hero" style="display:none;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:360px">
     <div class="mode" id="heroStart" style="background:linear-gradient(135deg,#ffffff,#ffe6ee);border-color:#ffb3cb;width:100%"><b class="mi">🏁</b><b>첫 레이스 시작</b><small>서울 코스에서 20명과 함께 달려요<br>조작은 달리면서 하나씩 알려드릴게요</small></div>
     <button class="pill" id="heroMore" style="flex:none;background:#eef3f8;color:var(--txt);box-shadow:none;padding:9px 18px;font-size:13px">먼저 둘러볼게요</button>
@@ -157,6 +174,7 @@
     <div class="mode" id="modeRace"><b class="mi">🏁</b><b>레이스</b><small>20명과 겨루는 전략 마라톤<br>드래프팅·급수·젤로 월드 메이저 정복</small></div>
   </div>
   <div class="row3"><button class="mini" id="achBtn">🏅 업적</button><button class="mini" id="shopBtn">👕 꾸미기</button><button class="mini" id="setBtn">⚙️ 설정</button></div>
+  <button class="mini" id="helpBtn" style="flex:none;width:100%;max-width:360px">📖 게임 방법 — 처음이라면 여기부터</button>
   <div class="meta" id="titleMeta"></div>
 </div>
 
@@ -176,6 +194,18 @@
   <div class="courses" id="outList"></div>
 </div>
 
+<!-- 📖 게임 방법: 한 쪽에 한 가지씩, 그림 → 순서 → 요령. 어느 화면 위에서든 덮어서 열리고 닫으면 원래 화면 그대로 -->
+<div class="ov" id="help" style="display:none;z-index:55;background:#eaf5ffF7;justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 14px)">
+  <div style="display:flex;align-items:center;width:100%;max-width:380px;gap:8px">
+    <button class="back" id="helpClose" style="align-self:center">✕ 닫기</button>
+    <b style="flex:1;text-align:center;font-size:17px">📖 게임 방법</b>
+    <b id="helpNo" style="font-size:13px;color:#7a8a9c;min-width:52px;text-align:right">1 / 12</b>
+  </div>
+  <div id="helpToc" class="hpToc"></div>
+  <div id="helpCard" class="hpCard"></div>
+  <div class="row2" style="max-width:380px"><button class="pill" id="helpPrev" style="background:#eef3f8;color:#2b3a4a;box-shadow:none">← 이전</button><button class="pill" id="helpNext">다음 →</button></div>
+  <button class="btn sub" id="helpTut" style="font-size:14px;padding:10px 20px">🎓 연습 레이스로 직접 해보기</button>
+</div>
 <!-- 🔒 개발자 모드: 타이틀의 버전 글자를 빠르게 5번 → 비밀번호. 대화상자(prompt/confirm)는 WebView에서 무시될 수 있어 화면 안에서 입력·확인한다 -->
 <div class="ov" id="dev" style="display:none;z-index:60;background:#0b1220f2;color:#dfe9f5">
   <h1 style="color:#ffb14a;font-size:22px">🔒 개발자 모드</h1>
@@ -199,6 +229,7 @@
   <div class="setrow"><span>🎚️ 리듬 싱크</span><button class="pill q" id="setOfsDn">−</button><b id="setOfs">0ms</b><button class="pill q" id="setOfsUp">+</button></div>
   <div class="setrow"><span>⏩ 노트 속도</span><button class="pill" id="setSpd">x1</button></div>
   <p style="font-size:12px">싱크: 판정이 계속 <b>느림</b>으로 나오면 +, <b>빠름</b>으로 나오면 − 로 맞추세요.</p>
+  <button class="btn sub" id="setHelp">📖 게임 방법</button>
   <button class="btn sub" id="setReset" style="color:#ff5d6c">🗑️ 데이터 초기화</button>
   <p style="font-size:11px;color:#8aa0b4">모두의 마라톤 · 모두의시리즈</p>
 </div>
@@ -1848,6 +1879,77 @@ $("setVoice").addEventListener("click",()=>{ voiceOn=!voiceOn; store.set('mv2_vo
 $("setOfsDn").addEventListener("click",()=>{ rOfs=Math.max(-150,rOfs-10); store.set('mv2_rofs',rOfs); renderSettings(); });
 $("setOfsUp").addEventListener("click",()=>{ rOfs=Math.min(150,rOfs+10); store.set('mv2_rofs',rOfs); renderSettings(); });
 $("setSpd").addEventListener("click",()=>{ const o=[1,1.25,1.5,0.8]; rSpd=o[(o.indexOf(rSpd)+1)%o.length]; store.set('mv2_rspd',rSpd); renderSettings(); });
+// 📖 게임 방법 — 수치는 위의 튜닝 상수와 같은 값(바꾸면 여기도 고칠 것)
+const HELP=[
+ {t:'달리기',ic:'👆',h:'화면을 누르면 달린다',lead:'조작은 손가락 하나면 됩니다. 화면 어디든 괜찮아요.',
+  demo:'👆 <b style="font-size:15px">꾹 누르기</b> → 🏃💨<small>누르는 동안 가속 · 손을 떼면 천천히 달리며 체력 회복</small>',
+  ol:['출발 신호(🔫 탕!)가 나면 화면을 <b>꾹 누르세요.</b> 누르고 있는 동안 빨라집니다.','손을 <b>떼면</b> 기본 속도로 달리면서 체력이 다시 찹니다.','“3초 누르고 2초 쉬기”처럼 <b>눌렀다 뗐다</b>를 반복하는 게 기본입니다.'],
+  tip:'<b>계속 누르고만 있으면 집니다.</b> 체력이 바닥나면 한참 동안 느려져요.'},
+ {t:'체력',ic:'🔋',h:'체력 바 읽는 법',lead:'화면 아래 긴 막대가 체력입니다. 이 막대만 잘 봐도 절반은 이깁니다.',
+  demo:'<div class="hpBar"><i style="width:80%;background:#3fca6b"></i></div><small>초록 — 여유 있음. 눌러도 됩니다</small><div class="hpBar"><i style="width:35%;background:#ffab2e"></i></div><small>노랑 — 손을 뗄 때</small><div class="hpBar"><i style="width:4%;background:#ff5d6c"></i></div><small>0% — 😵 퍼짐</small>',
+  ul:['누르는 동안 체력이 줄고, 손을 떼면 찹니다.','체력이 <b>0%가 되면 “퍼졌다!”</b> 가 뜨고 속도가 뚝 떨어집니다.','퍼지면 체력이 <b>30%까지 회복될 때까지</b> 가속할 수 없어요. 손을 떼고 기다리세요.'],
+  tip:'막대가 <b>노랗게 변하면 바로 손을 떼는 습관</b>을 들이면 퍼질 일이 없습니다.'},
+ {t:'레인 변경',ic:'↕️',h:'위·아래로 밀어 레인 바꾸기',lead:'도로는 5개 레인입니다. 누른 손가락을 위나 아래로 밀면 옆 레인으로 옮겨요.',
+  demo:'<div class="ln">1번 레인</div><div class="ln">2번 레인 <b>🏃</b> ⬆️ 위로 밀기</div><div class="ln">3번 레인 <b>🧍‍♂️</b> ← 앞이 막힘</div><div class="ln">4번 레인</div><div class="ln">5번 레인</div>',
+  ol:['앞사람에게 막히면 속도가 앞사람에 맞춰집니다.','손가락을 <b>위나 아래로 쓱</b> 밀어 빈 레인으로 옮기세요.','양옆도 막혀 있으면 <b>누른 채로 조금 버티세요.</b> “틈새로 빠져나간다!”가 뜨며 앞사람을 지나갑니다.'],
+  tip:'막힌 채로 계속 누르고 있으면 <b>체력만 닳습니다.</b> 먼저 레인부터 바꾸세요.'},
+ {t:'드래프팅',ic:'🌀',h:'뒤에 붙어 쉬고, 빠지며 추월',lead:'이 게임에서 가장 중요한 기술입니다. 앞사람 바로 뒤는 바람이 약해 훨씬 덜 힘들어요.',
+  demo:'🏃 ··· 🏃‍♂️💨<small>앞사람과 <b>같은 레인, 바로 뒤</b> = 🌀 드래프팅 (회복 약 3배)</small>🚀<small>옆 레인으로 빠지면서 누르면 = 슬링샷!</small>',
+  ol:['빠른 러너와 <b>같은 레인 바로 뒤</b>에 붙습니다. “🌀 드래프팅!”이 뜹니다.','붙은 채로 <b>손을 떼면</b> 체력이 평소의 약 3배 속도로 찹니다.','체력이 찼으면 <b>옆 레인으로 밀면서 꾹</b> 누르세요. “🚀 슬링샷!!”으로 튕겨 나가며 추월합니다.'],
+  tip:'<b>쉴 때는 누군가의 뒤에서.</b> 혼자 달리며 쉬는 것보다 훨씬 빨리 회복됩니다. 맞바람 구간에서는 효과가 더 큽니다.'},
+ {t:'급수대',ic:'💧',h:'급수대에서 물 마시기',lead:'5km마다 급수대가 나옵니다. 체력을 한 번에 30 채워 주는 가장 큰 회복 기회예요.',
+  demo:'<div class="ln">1번 레인 <b>🥤🥤🥤</b> ← 여기</div><div class="ln">2 · 3 · 4번 레인 (컵 없음)</div><div class="ln">5번 레인 <b>🥤🥤🥤</b> ← 또는 여기</div>',
+  ol:['“💧 급수대” 안내가 뜨면 <b>맨 위나 맨 아래 레인</b>으로 미리 옮깁니다. 컵은 바깥 두 레인에만 있어요.','급수대 앞에서 <b>손을 뗍니다.</b>','천천히 지나가면 “🥤 꿀꺽!”과 함께 체력이 찹니다.'],
+  tip:'<b>가속한 채로 지나가면 “너무 빨라 컵을 놓쳤다!”</b> 가 뜹니다. 급수대에서는 꼭 손을 떼세요.'},
+ {t:'파워젤',ic:'⚡',h:'파워젤 — 비상 회복',lead:'오른쪽 아래의 노란 버튼입니다. 가지고 있는 개수가 버튼에 표시됩니다.',
+  demo:'⚡ <b style="font-size:15px">젤 ×1</b> → ⏳ 3초 → 🔋 +45',
+  ol:['체력이 모자랄 때 <b>오른쪽 아래 젤 버튼</b>을 누릅니다.','바로 차지 않습니다. <b>3초 뒤에</b> 체력이 45 찹니다.','길 위에 떨어진 ⚡ 를 밟으면 젤이 하나 늘어납니다.'],
+  tip:'젤은 <b>35km 이후를 위해 아껴 두세요.</b> 그리고 3초가 걸리니 <b>바닥나기 전에 미리</b> 눌러야 합니다.'},
+ {t:'언덕·날씨',ic:'⛰️',h:'언덕과 날씨',lead:'코스마다 언덕과 날씨가 다릅니다. 구간이 바뀔 때마다 화면 위에 안내 띠가 뜹니다.',
+  demo:'⛰️ 🌬️ 🌧️ 🥵',
+  ul:['<b>⛰️ 오르막</b> — 느려지고 체력이 빨리 닳습니다. 무리하지 말고 버티세요.','<b>⬇️ 내리막</b> — 빨라지고 체력이 덜 닳습니다. 치고 나갈 때입니다.','<b>🌬️ 맞바람</b> — 혼자 달리면 체력이 더 닳습니다. 앞사람 뒤에 숨으세요.','<b>🌧️ 비</b> — 길에 물웅덩이가 생깁니다. 밟으면 미끄러져요.','<b>🥵 폭염</b> — 체력이 빨리 닳고 늦게 찹니다. 대신 급수 효과가 크고 🧽 스펀지가 나옵니다.'],
+  tip:'<b>오르막 직전에 체력을 채워 두고</b>, 오르막에서는 쉬엄쉬엄, 내리막에서 몰아서 달리세요.'},
+ {t:'길 위 물건',ic:'🚧',h:'피할 것과 주울 것',lead:'길 위에 여러 가지가 놓여 있습니다. 내 레인 앞에 위험물이 오면 빨간 ⚠ 가 깜빡입니다.',
+  demo:'🚧 💦 <small>피하기</small> ⚡ 🧽 📣 🙌 <small>밟아서 얻기</small>',
+  ul:['<b>🚧 바리케이드 · 💦 물웅덩이</b> — 부딪히면 “꽈당!” 하며 크게 느려집니다. 레인을 바꿔 피하세요.','<b>⚡ 파워젤</b> — 젤 +1','<b>🧽 스펀지</b> — 체력 +12, 심박이 내려갑니다.','<b>📣 응원</b> — 잠깐 동안 속도가 붙습니다.','<b>🙌 하이파이브</b> — 코인 +2와 짧은 가속.'],
+  tip:'연달아 3명을 추월하면 <b>🔥 FEVER</b> — 4초 동안 체력이 줄지 않고 코인이 2배입니다.'},
+ {t:'벽과 스퍼트',ic:'🧱',h:'35km의 벽과 마지막 스퍼트',lead:'진짜 마라톤처럼 후반이 승부처입니다. 초반에 아낀 체력이 여기서 순위를 바꿉니다.',
+  demo:'🧱 → 🌬️ → ✨ → 🔥 → 🏁<small>35km 벽 → 세컨드 윈드 → 러너스 하이 → 40km 스퍼트 → 결승</small>',
+  ul:['<b>🧱 35km 마의 벽</b> — 회복이 절반으로 줄어듭니다. 드래프팅과 젤로 버티세요.','<b>🌬️ 세컨드 윈드</b> — 벽에서 포기하지 않고 버티면 숨이 트이며 체력이 돌아옵니다.','<b>✨ 러너스 하이</b> — 고르게 잘 달리면 몸이 가벼워지는 구간이 옵니다.','<b>🦵 쥐가 났다!</b> — 무리하면 쥐가 납니다. <b>화면을 빠르게 연타</b>해서 푸세요.','<b>🔥 40km 라스트 스퍼트</b> — 체력 소모가 절반입니다. 남은 걸 다 쏟아부으세요.'],
+  tip:'“❤️ 심박 한계!” 경고가 뜨면 쥐가 나기 직전입니다. <b>바로 손을 떼세요.</b>'},
+ {t:'순위·코스',ic:'🏅',h:'순위, 별, 다음 코스',lead:'나는 항상 맨 뒤에서 출발합니다. 20명을 하나씩 따라잡는 게임이에요.',
+  demo:'🥇 ★★★ &nbsp; 🥈🥉 ★★ &nbsp; 🏃 ★',
+  ul:['러너 머리 위 숫자는 그 러너의 <b>예상 완주 기록</b>입니다. 기록이 빠를수록 강한 상대예요.','<b>1위 ★3 · 3위 안 ★2 · 완주 ★1</b>','<b>★2 이상을 받거나 3번 완주</b>하면 다음 코스가 열립니다. 서울에서 시작해 뉴욕까지 8개 코스입니다.','레이스 길이는 <b>⚡ 퀵(약 90초)</b>과 <b>🏃 풀코스(약 3분)</b> 중에서 고릅니다.','모은 <b>🪙 코인</b>으로 지구력·스피드·회복력·젤 벨트를 올릴 수 있습니다.'],
+  tip:'<b>🎈 3:30 페이서</b> 무리에 붙어 가면 드래프팅도 되고 서브 3:30 페이스도 맞출 수 있습니다.'},
+ {t:'리듬 런',ic:'🎵',h:'훈련 · 리듬 런',lead:'음악에 맞춰 발을 구르는 훈련 모드입니다. 훈련을 하면 다음 레이스가 편해집니다.',
+  demo:'<div style="display:flex;gap:8px;justify-content:center;font-size:14px;font-weight:800"><div style="flex:1;background:#ffe6ee;border-radius:10px;padding:10px 4px">🦶 왼쪽 화면<br>= 왼발</div><div style="flex:1;background:#e3f0ff;border-radius:10px;padding:10px 4px">오른쪽 화면 🦶<br>= 오른발</div></div>',
+  ol:['노트가 판정선에 닿는 순간, <b>노트가 내려온 쪽 화면</b>을 누릅니다.','<b>긴 노트</b>는 끝날 때까지 누르고 있다가 뗍니다.','곡을 끝까지 버티면 클리어. <b>💪 컨디션 +1</b> (S랭크는 +2, 최대 3)','컨디션 1칸마다 다음 레이스에서 <b>회복 +4% · 소모 −3%</b>'],
+  tip:'판정이 계속 “느림”이나 “빠름”으로 나오면 <b>⚙️ 설정 → 리듬 싱크</b>에서 맞출 수 있습니다.'},
+ {t:'기록·친구',ic:'🤝',h:'기록 남기고 친구와 겨루기',lead:'완주하면 결과 화면에서 할 수 있는 것들입니다.',
+  demo:'👻 📤 📜',
+  ul:['<b>👻 고스트</b> — 같은 코스를 다시 달리면 내 최고 기록의 유령이 함께 달립니다.','<b>📤 도전장 보내기</b> — 내 레이스를 링크로 보냅니다. 친구가 열면 내 고스트와 겨루게 됩니다.','<b>📜 완주 기록증</b> — 이름과 기록이 들어간 이미지를 만들어 저장·공유합니다.','<b>🎯 목표 기록</b> — 서브4, 서브3:30, 서브3을 목표로 정하면 여유 시간이 표시됩니다.'],
+  tip:'처음 5판은 숨이 차면 자동으로 쉬게 도와줍니다. 그 뒤로는 <b>체력 바를 직접 관리</b>해야 해요.'}
+];
+let helpI=0, helpFrom='';
+function helpRender(){ const p=HELP[helpI];
+  $("helpNo").textContent=(helpI+1)+" / "+HELP.length;
+  $("helpToc").innerHTML=HELP.map((q,i)=>'<button data-i="'+i+'"'+(i===helpI?' class="on"':'')+'>'+q.ic+' '+q.t+'</button>').join('');
+  $("helpToc").querySelectorAll("button").forEach(b=>b.onclick=()=>{ helpI=+b.dataset.i; helpRender(); });
+  const on=$("helpToc").querySelector(".on"); if(on&&on.scrollIntoView) try{ on.scrollIntoView({block:'nearest',inline:'center'}); }catch(e){}
+  $("helpCard").innerHTML='<h2>'+p.ic+' '+p.h+'</h2><p class="lead">'+p.lead+'</p><div class="hpDemo">'+p.demo+'</div>'
+    +(p.ol?'<ol>'+p.ol.map(x=>'<li>'+x+'</li>').join('')+'</ol>':'<ul>'+p.ul.map(x=>'<li>'+x+'</li>').join('')+'</ul>')+'<div class="hpTip">💡 '+p.tip+'</div>';
+  $("helpPrev").style.visibility=helpI>0?'visible':'hidden'; $("helpNext").textContent=helpI<HELP.length-1?'다음 →':'✓ 다 봤어요';
+  $("helpTut").style.display=helpFrom==='pause'?'none':'';   // 레이스 도중에는 연습 레이스로 갈아타지 않게
+  $("help").scrollTop=0; }
+function openHelp(from){ helpFrom=from||''; helpI=0; $("help").style.display="flex"; helpRender(); }
+function closeHelp(){ $("help").style.display="none"; }
+$("helpClose").addEventListener("click",closeHelp);
+$("helpPrev").addEventListener("click",()=>{ if(helpI>0){ helpI--; helpRender(); } });
+$("helpNext").addEventListener("click",()=>{ if(helpI<HELP.length-1){ helpI++; helpRender(); } else closeHelp(); });
+$("helpTut").addEventListener("click",()=>{ closeHelp(); audio(); selIdx=0; raceLen='quick'; goalV=0; tutReq=true; startRace(false); });
+$("helpBtn").addEventListener("click",()=>openHelp('title'));
+$("setHelp").addEventListener("click",()=>openHelp('settings'));
+$("pauseHelp").addEventListener("click",()=>openHelp('pause'));
 // 🔒 개발자 모드
 const DEV_PASS='799879';
 let devTaps=0, devTapT=0, devArm=0;
@@ -1874,6 +1976,7 @@ $("setReset").addEventListener("click",()=>{ if(!confirm("모든 기록·코인�
 let lastBack=0;
 function vis(id){ return $(id).style.display!=="none"; }
 function onBack(){
+  if(vis("help")){ closeHelp(); return; }
   if(vis("cert")){ $("cert").style.display="none"; return; }
   if(vis("pause")){ if(mode==="rhythm")rResume(); else resumeGame(); return; }
   if(mode==='rhythm'&&rs&&(rs.state==='play'||rs.state==='resuming')){ rPause(); return; }
