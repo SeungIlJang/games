@@ -41,7 +41,6 @@
   .hidden{display:none!important}
   h1{font-size:38px;margin:0;color:#ff9a3a;text-shadow:0 0 22px rgba(255,154,58,.5)}
   .sub{color:#bcd;opacity:.92;font-size:15px;line-height:1.55}
-  #howto{background:rgba(124,180,255,.1);border:1px solid rgba(124,180,255,.3);border-radius:12px;padding:12px 16px;max-width:340px;font-size:14px;text-align:left;line-height:1.7}
   #changelog{margin-top:2px;font-size:12px;color:#9fe;background:rgba(90,246,180,.1);border:1px solid rgba(90,246,180,.3);border-radius:10px;padding:8px 12px;max-width:340px}
   #overTitle{font-size:34px;font-weight:900}
   #stars{font-size:42px;letter-spacing:4px}
@@ -56,7 +55,11 @@
   .lvdots{font-size:11px;color:#ffd34d;letter-spacing:1px}
   .modes{display:flex;flex-direction:column;gap:9px;width:min(90vw,340px)}
   .tag{display:inline-block;background:#2b3a58;border-radius:7px;padding:2px 7px;font-size:11px;color:#9fe6c0;margin-left:5px}
-.brand-art{width:88px;height:88px;border-radius:24px;object-fit:cover}.up .ic img{width:46px;height:46px;display:block}.result-art{width:120px;height:120px;object-fit:contain}#over{gap:8px}#onboard{position:fixed;inset:0;z-index:30;background:#0e1626;display:flex;align-items:center;justify-content:center;padding:20px}#onboard .card{width:min(100%,420px);text-align:center}#onboard img{width:100%;max-height:42dvh;object-fit:contain;border-radius:20px}#onboard h2{color:#ffd34d;font-size:24px;margin:16px 0 10px}#onboard p{color:#bccde0;line-height:1.7;min-height:54px}#onboard .actions{display:flex;gap:10px;justify-content:center}#onboard .step{color:#7f98ba;font-size:13px;margin:14px}@media(max-height:650px){.brand-art{width:60px;height:60px}#start{gap:8px}#start h1{font-size:30px}.result-art{width:85px;height:85px}#changelog{display:none}}
+.brand-art{width:88px;height:88px;border-radius:24px;object-fit:cover}.up .ic img{width:46px;height:46px;display:block}.result-art{width:120px;height:120px;object-fit:contain}#over{gap:8px}/* 안내 오버레이. 아래쪽 여백에 var(--bh) 를 더하는 이유는 #start 등과 같다 —
+   AdMob 배너가 웹뷰를 덮기 때문에, 빼두지 않으면 이전/다음 버튼이 광고에 가린다. */
+#onboard{position:fixed;inset:0;z-index:30;background:#0e1626;display:flex;align-items:center;justify-content:center;padding:18px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px) + var(--bh,0px))}/* 작은 화면(360×640)에서는 설명이 한 화면에 안 들어간다. 글만 스크롤시키고
+   이전/다음 버튼은 항상 보이게 둔다 — 스크롤해야 버튼이 나오면 길을 잃는다. */
+#onboard .card{width:min(100%,420px);max-height:100%;display:flex;flex-direction:column;text-align:center}#onboard .scroll{flex:1 1 auto;min-height:0;overflow-y:auto}#onboard img,#onboard .pane{width:100%;max-height:38dvh;object-fit:contain;border-radius:20px;display:block}#onboard .pane{background:#121c30;border:1px solid #243150}#onboard h2{color:#ffd34d;font-size:21px;margin:14px 0 8px}#onboard p{color:#bccde0;line-height:1.7;min-height:48px;font-size:15px}#onboard .tips{text-align:left;color:#bccde0;font-size:14px;line-height:1.65;margin:0 0 12px;padding:10px 13px;background:rgba(124,180,255,.08);border:1px solid rgba(124,180,255,.22);border-radius:12px}#onboard .tips div+div{margin-top:6px}#onboard .tips b{color:#fff}#onboard .actions{display:flex;gap:10px;justify-content:center}#onboard .step{color:#7f98ba;font-size:13px;margin:12px}#onboard .more{background:none;border:0;color:#7cf6ff;font-size:13px;font-weight:800;text-decoration:underline;margin-top:12px;padding:6px}@media(max-height:650px){.brand-art{width:60px;height:60px}#start{gap:8px}#start h1{font-size:30px}.result-art{width:85px;height:85px}#changelog{display:none}}
 </style></head>
 <body>
 <canvas id="cv"></canvas>
@@ -74,7 +77,7 @@
   <button class="btn y sm" id="navBtn">💡 힌트</button>
   <button class="btn g" id="goBtn" disabled>🛵 출발!</button>
 </div>
-<div id="ver">v0.8.2 · 안내문구 자동 사라짐·플레이영역 안 가림</div>
+<div id="ver">v0.8.3 · 자세한 사용법(9컷 튜토리얼)</div>
 
 <div id="start">
   <img class="brand-art" src="assets/baedal/icon-a-192.png" alt="빨간 스쿠터 배달 라이더"/><h1>모두의 배달</h1>
@@ -87,20 +90,8 @@
       <button class="btn d sm" id="shopBtn" style="flex:1">🏪 장비 상점</button>
     </div>
   </div>
-  <button class="btn d sm" id="howtoBtn" style="padding:8px 14px;font-size:13px">📖 하는 법</button>
-  <div id="howto" class="hidden">
-    🍔 <b>음식점</b>과 🏠 <b>집</b>이 <b>색깔·번호 짝</b>으로 놓여 있어요<br>
-    👆 방문할 순서대로 탭 — <b style="color:#7cf6ff">같은 색 음식점을 먼저</b> 들러 픽업!<br>
-    ❤️ <b>하트 3개</b> — 순서 실수·시간 초과·음식 식음마다 1개씩 잃어요<br>
-    🚫 <b>1단계</b>는 픽업 전 집이 아예 안 눌려요 (연습 구간)<br>
-    ⚠️ <b>2단계부터</b>는 경고 없이 눌려요 — 순서가 틀리면 💔 하트를 잃어요<br>
-    🔴 경로가 <b style="color:#ff6a7a">빨갛게 꼬이면</b> 돌아가는 길 = 음식이 식어요<br>
-    🛵 <b>출발!</b> → 관전(화면 탭 = ⏩빨리감기)<br>
-    ⭐ <b>최적 경로에 가까울수록</b> 별이 많아요 (별3 = 완벽)<br>
-    🪙 별·효율로 <b>코인</b>을 벌어 🏪상점에서 장비를 올리세요<br>
-    💡 <b>힌트</b>는 지금 상황에서 <b>가장 좋은 다음 목적지</b>를 알려줘요
-  </div>
-  <div id="changelog">🆕 <b>v0.8.0</b> · ❤️<b>하트 3개</b>로 런 구조 도입 — 순서 실수·시간 초과·식음마다 하트 1개, 0이 되면 배달 종료(단계는 유지) · 3단계부터 픽업 전 집도 찍을 수 있고 출발 전 한 번 더 확인 · 📺광고로 하트 1개 이어하기</div>
+  <button class="btn d sm" id="howtoBtn" style="padding:8px 14px;font-size:13px">📖 자세한 사용법</button>
+  <div id="changelog">🆕 <b>v0.8.3</b> · 📖 <b>자세한 사용법</b> 추가 — 순서 정하는 법·되돌리기·계획 시간·하트·별 기준·장비·힌트까지 9컷으로 설명해요 (위 버튼)</div>
 </div>
 
 <div id="shopUI" class="hidden">
@@ -287,7 +278,8 @@ let bestStage=+LS.get('baedal_best',1)||1;
 let combo=0, bestCombo=+LS.get('baedal_combo',0)||0;
 // ===== 하트(런) =====
 // 2단계부터는 픽업 전 집도 경고 없이 찍힌다. 틀린 채로 출발하면 배달 실수로 하트를 잃는다.
-// 순서 실수 / 시간 초과 / 음식 식음 각각 하트 1개. 0이 되면 런 종료.
+// 하트 1개를 잃는 경우는 셋뿐이다: 순서 실수(픽업 전 집 도착) / 시간 초과 / 별 1개(길이 기준 초과).
+// 음식이 식는 것(freshOf)은 배달 연출일 뿐 하트·점수와 무관하다. 0이 되면 런 종료.
 // 단계와 코인은 유지되고, 끊기는 것은 연속 기록과 콤보 배수다.
 const MAX_HEARTS=3, STRICT_FROM=2;   // STRICT_FROM 단계부터 탭 차단 해제(= 1단계만 막는다)
 let hearts=+LS.get('baedal_hearts',MAX_HEARTS); if(!(hearts>=0&&hearts<=MAX_HEARTS)) hearts=MAX_HEARTS;   // 0 은 아래 런 종료 가드가 처리한다
@@ -532,7 +524,6 @@ $('nextBtn').onclick=()=>{ $('ansClose').style.display='none'; interCount++; if(
 $('homeBtn').onclick=()=>{ $('ansClose').style.display='none'; $('over').classList.add('hidden'); $('bar').classList.add('hidden'); daily=false; RNG=Math.random; state='start'; renderRec(); $('start').classList.remove('hidden'); renderWallet(); };
 $('startBtn').onclick=()=>{ try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){} daily=false; RNG=Math.random; $('start').classList.add('hidden'); newStage(true); };
 $('dailyBtn').onclick=()=>{ try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){} daily=true; dailyKey=todayKey(); RNG=mulberry32(dailyKey*2654435761%4294967296); $('start').classList.add('hidden'); newStage(true); flash('📅 오늘의 도전!','#ffd34d'); };
-$('howtoBtn').onclick=()=>{ $('howto').classList.toggle('hidden'); };
 $('shopBtn').onclick=openShop; $('shopBtn2').onclick=openShop;
 $('shopCloseBtn').onclick=()=>{ $('shopUI').classList.add('hidden'); state=shopPrev; renderWallet();
   if(state==='start') $('start').classList.remove('hidden');
@@ -693,14 +684,135 @@ function renderRec(){ const dKey=todayKey(), dBest=+LS.get('baedal_daily_'+dKey,
     + (stage>1?('<br>▶ <b>'+stage+'단계</b>부터 이어서'):'')
     + (dBest?('<br>📅 오늘의 도전 최고 효율 <b>'+dBest+'%</b>'):''); }
 
-// Illustrated first-run guide; starts only after an explicit user choice.
-const guideCopy=[['음식점 먼저, 집은 다음','같은 번호의 음식점과 집이 한 쌍이에요. 음식점을 먼저 누르고 집을 눌러요.'],['짧고 깔끔한 길을 만들어요','꼬이는 길은 음식이 식기 쉬워요. 초록 경로처럼 짧게 연결해 보세요.'],['따끈하게 배달하고 성장해요','출발을 누르면 라이더가 달려요. 별과 코인을 모아 장비를 업그레이드하세요.']];
-function openGuide(after){let step=0;const overlay=document.createElement('div');overlay.id='onboard';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','배달 안내');overlay.innerHTML='<div class="card"><img id="guideImg" alt=""/><div class="step" id="guideStep"></div><h2 id="guideTitle"></h2><p id="guideDesc"></p><div class="actions"><button class="btn d sm" id="guideSkip">건너뛰기</button><button class="btn d sm" id="guideBack">이전</button><button class="btn g sm" id="guideNext">다음 →</button></div></div>';document.body.appendChild(overlay);
+// ===== 사용법 튜토리얼 =====
+// 1~3컷은 납품받은 일러스트(첫 실행 때 보여주는 짧은 소개), 4컷부터는 실제 규칙을
+// 그림(인라인 SVG)과 함께 하나씩 설명한다. 그림을 SVG 로 그리는 이유는 규칙 수치가
+// 바뀔 때 아트 재발주 없이 여기서 같이 고치기 위해서다.
+//   첫 실행(🛵 이어서 배달하기)  → 1~3컷만, 마지막에 '자세한 사용법' 링크
+//   📖 자세한 사용법 버튼        → 9컷 전부
+// ⚠ 여기 적는 수치는 아래 코드와 반드시 같아야 한다. 규칙을 바꾸면 함께 고칠 것:
+//    MAX_HEARTS / STRICT_FROM / planTimeFor / thresholds / coinFor / HINT_COST / UPGRADES
+const SVG_OPEN='<svg class="pane" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">';
+// 음식점(원)·집(둥근 사각) + 내가 정한 순서 배지
+function gNode(x,y,col,ic,no,home){
+  return (home ? '<rect x="'+(x-17)+'" y="'+(y-17)+'" width="34" height="34" rx="9" fill="#16233c" stroke="'+col+'" stroke-width="3"/>'
+               : '<circle cx="'+x+'" cy="'+y+'" r="17" fill="#16233c" stroke="'+col+'" stroke-width="3"/>')
+    +'<text x="'+x+'" y="'+(y+6)+'" text-anchor="middle" font-size="17">'+ic+'</text>'
+    +(no?'<circle cx="'+(x+16)+'" cy="'+(y-16)+'" r="9.5" fill="'+col+'"/><text x="'+(x+16)+'" y="'+(y-11.5)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#0e1626">'+no+'</text>':''); }
+function gRow(y,ic,txt,right){
+  return '<rect x="26" y="'+(y-15)+'" width="268" height="26" rx="8" fill="#16233c" stroke="#243150"/>'
+    +'<text x="39" y="'+(y+3)+'" font-size="14">'+ic+'</text>'
+    +'<text x="61" y="'+(y+3)+'" font-size="12.5" fill="#bccde0">'+txt+'</text>'
+    +(right?'<text x="285" y="'+(y+3)+'" text-anchor="end" font-size="12" font-weight="800" fill="#ff6a7a">'+right+'</text>':''); }
+function gUp(y,ic,nm,ds){
+  return '<rect x="26" y="'+y+'" width="268" height="30" rx="9" fill="#16233c" stroke="#243150"/>'
+    +'<text x="39" y="'+(y+21)+'" font-size="15">'+ic+'</text>'
+    +'<text x="60" y="'+(y+20)+'" font-size="12" font-weight="800" fill="#e8f0ff">'+nm+'</text>'
+    +'<text x="136" y="'+(y+20)+'" font-size="11" fill="#8aa2c4">'+ds+'</text>'; }
+function gCard(y,ic,nm,ln){
+  return '<rect x="26" y="'+y+'" width="268" height="46" rx="11" fill="#16233c" stroke="#243150"/>'
+    +'<text x="42" y="'+(y+29)+'" font-size="19">'+ic+'</text>'
+    +'<text x="68" y="'+(y+21)+'" font-size="13" font-weight="800" fill="#ffd34d">'+nm+'</text>'
+    +'<text x="68" y="'+(y+38)+'" font-size="11" fill="#8aa2c4">'+ln+'</text>'; }
+const GX=p=>26+(p-100)*(268/50);   // 효율 게이지: 100%~150% 를 x 26~294 로
+const GUIDE=[
+ {t:'음식점 먼저, 집은 다음', img:'onboarding-1.png',
+  d:'같은 <b>색·번호</b>의 음식점과 집이 한 쌍이에요. 음식점에서 음식을 받아야 그 집에 배달할 수 있어요.',
+  tips:['🍗🍣🍕 <b>음식 그림</b>으로도 짝을 구분할 수 있어요','여러 집의 음식을 <b>한꺼번에 들고</b> 다녀도 괜찮아요']},
+ {t:'짧고 깔끔한 길을 만들어요', img:'onboarding-2.png',
+  d:'길이 <b style="color:#ff6a7a">빨갛게 꼬이면</b> 되돌아가는 길이라는 뜻이에요. 초록 경로처럼 짧게 이어 보세요.',
+  tips:['점수는 <b>경로의 총 길이</b>로만 정해져요','가까운 곳부터 찍는 것이 늘 정답은 아니에요 — <b>픽업하러 들르는 길</b>까지 같이 생각해야 해요']},
+ {t:'따끈하게 배달하고 성장해요', img:'onboarding-3.png',
+  d:'출발을 누르면 라이더가 내가 정한 순서대로 달려요. 별과 코인을 모아 장비를 올리면 더 어려운 동네로 갈 수 있어요.',
+  tips:['<b>3단계마다</b> 새로운 동네가 열려요','배달 건수는 <b>2건에서 7건</b>까지 천천히 늘어나요']},
+ {t:'순서는 이렇게 정해요', svg:SVG_OPEN
+  +'<polyline points="48,134 124,54 208,138 278,56" fill="none" stroke="#2ec77a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>'
+  +gNode(48,134,'#ff6b6b','🍗',1,false)+gNode(124,54,'#ff6b6b','🏠',2,true)
+  +gNode(208,138,'#ffd43b','🍕',3,false)+gNode(278,56,'#ffd43b','🏠',4,true)
+  +'<text x="160" y="173" text-anchor="middle" font-size="10.5" fill="#8aa2c4">● 음식점(픽업)  ■ 집(배달)  숫자 = 내가 정한 순서</text></svg>',
+  d:'갈 곳을 <b>순서대로 탭</b>하면 번호가 붙고 경로가 그려져요. 아직 라이더는 움직이지 않아요 — 다 정하고 나서 출발합니다.',
+  tips:['↩️ <b>이미 찍은 곳을 다시 탭</b>하면 그 지점부터 뒤가 전부 취소돼요 (중간을 고칠 때 편해요)','↺ <b>초기화</b>는 순서를 처음부터 다시 짜요','🛵 <b>출발!</b> 은 모든 곳을 다 찍어야 켜져요','🚫 <b>1단계</b>에서는 픽업 전 집이 아예 안 눌려요 (연습 구간)','⚠️ <b>2단계부터는 경고가 없어요</b> — 픽업 안 한 집도 그냥 찍히고, 그대로 출발하면 실수가 됩니다']},
+ {t:'계획 시간 안에 정하기', svg:SVG_OPEN
+  +'<text x="26" y="42" font-size="21">⏱️</text>'
+  +'<text x="54" y="40" font-size="14" font-weight="800" fill="#e8f0ff">계획 시간</text>'
+  +'<text x="294" y="40" text-anchor="end" font-size="15" font-weight="800" fill="#ffd34d">57초</text>'
+  +'<rect x="26" y="52" width="268" height="16" rx="8" fill="#223052"/><rect x="26" y="52" width="176" height="16" rx="8" fill="#ffd34d"/>'
+  +'<text x="26" y="86" font-size="10" fill="#8aa2c4">배달 3건 = 30초 + 9초×3건 · 🧭 Lv당 +7초</text>'
+  +gRow(112,'⏰','0초가 되면','💔 -1')
+  +gRow(148,'📺','광고를 보면 +20초 — 판당 1번','')
+  +'</svg>',
+  d:'순서를 정하는 동안에만 시간이 흘러요. 달리는 중에는 시간이 줄지 않습니다.',
+  tips:['⏩ 달리는 중 <b>화면을 탭</b>하면 빨리감기 — 결과를 바로 볼 수 있어요','시간이 모자라면 🧭 <b>내비게이션</b> 장비를 올려 보세요']},
+ {t:'하트 3개로 한 판을 이어가요', svg:SVG_OPEN
+  +'<text x="160" y="44" text-anchor="middle" font-size="28">❤️❤️🤍</text>'
+  +'<text x="160" y="66" text-anchor="middle" font-size="11" fill="#8aa2c4">하트가 0이 되면 이번 연속 기록이 끊겨요</text>'
+  +gRow(94,'❌','픽업하지 않은 집에 도착','💔 -1')
+  +gRow(128,'⏰','계획 시간 초과','💔 -1')
+  +gRow(162,'⭐','별 1개 — 길이 기준 초과','💔 -1')
+  +'</svg>',
+  d:'하트를 잃는 경우는 <b>이 세 가지뿐</b>이에요. 길을 조금 돌아가거나 음식이 식는 것만으로는 하트가 줄지 않아요.',
+  tips:['💔 하트가 0이 되어도 <b>단계와 코인은 그대로</b>예요 — 끊기는 것은 연속 기록과 콤보 배수뿐','📺 광고를 보면 <b>하트 1개로 이어하기</b> — 한 판에 1번','📅 오늘의 도전에는 하트가 없어요 (마음 편히 도전)']},
+ {t:'별은 최적 경로와 비교해요', svg:SVG_OPEN
+  +'<text x="26" y="32" font-size="12.5" font-weight="800" fill="#e8f0ff">내 경로 길이 ÷ 가장 짧은 경로 길이</text>'
+  +'<defs><clipPath id="gClipBar"><rect x="26" y="44" width="268" height="24" rx="7"/></clipPath></defs>'
+  +'<g clip-path="url(#gClipBar)"><rect x="26" y="44" width="'+(GX(110)-26)+'" height="24" fill="#2ec77a"/>'
+  +'<rect x="'+GX(110)+'" y="44" width="'+(GX(132)-GX(110))+'" height="24" fill="#e0a92a"/>'
+  +'<rect x="'+GX(132)+'" y="44" width="'+(294-GX(132))+'" height="24" fill="#b83a4b"/></g>'
+  +'<text x="'+((26+GX(110))/2)+'" y="61" text-anchor="middle" font-size="10">⭐⭐⭐</text>'
+  +'<text x="'+((GX(110)+GX(132))/2)+'" y="61" text-anchor="middle" font-size="11">⭐⭐</text>'
+  +'<text x="'+((GX(132)+294)/2)+'" y="61" text-anchor="middle" font-size="11">⭐ 실패</text>'
+  +'<text x="26" y="82" font-size="10" fill="#8aa2c4">100%</text>'
+  +'<text x="'+GX(110)+'" y="82" text-anchor="middle" font-size="10" fill="#7cffb0">110%</text>'
+  +'<text x="'+GX(132)+'" y="82" text-anchor="middle" font-size="10" fill="#ffd34d">132%</text>'
+  +gRow(108,'⭐','별 3개 — 코인 2.2배','완벽')
+  +gRow(142,'⭐','별 2개 — 코인 1배','통과')
+  +'<text x="160" y="174" text-anchor="middle" font-size="10" fill="#8aa2c4">🧊 보온가방 Lv당 기준 1.5%p 완화</text>'
+  +'</svg>',
+  d:'게임이 <b>진짜 최단 경로를 직접 계산</b>해서 내 경로와 비교해요. 그래서 운이 아니라 실력대로 별이 나옵니다.',
+  tips:['별 3개를 <b>연속</b>으로 받으면 코인이 연속 1회당 10%씩 늘어요 (최대 10연속)','3연속부터는 <b>보너스 별 +1</b>','별 1개는 코인이 <b>0개</b>예요 — 통과하려면 별 2개가 필요해요','배달 건수가 많은 단계일수록 기준이 조금씩 너그러워져요']},
+ {t:'코인으로 장비를 올려요', svg:SVG_OPEN
+  +gUp(20,'🧊','보온가방','별 기준 완화 +1.5%p/Lv')
+  +gUp(58,'🧭','내비게이션','계획 시간 +7초/Lv')
+  +gUp(96,'💰','단골 손님','코인 획득 +12%/Lv')
+  +gUp(134,'💡','배달 감각','판당 무료 힌트 +1회/Lv')
+  +'<text x="160" y="176" text-anchor="middle" font-size="10" fill="#8aa2c4">🏪 장비 상점은 시작·결과 화면에서</text>'
+  +'</svg>',
+  d:'코인은 <b>별과 연속 기록</b>으로 벌어요. 장비는 영구적이라, 어려운 단계가 버거우면 장비를 먼저 올리는 쪽이 빠릅니다.',
+  tips:['🧊 <b>보온가방</b>이 가장 체감이 커요 — 별 기준 자체가 느슨해져요','📺 결과 화면에서 광고를 보면 <b>코인 2배</b> — 판당 1번']},
+ {t:'막힐 때 쓰는 것들', svg:SVG_OPEN
+  +gCard(14,'💡','힌트','다음에 갈 가장 좋은 곳 1군데')
+  +gCard(70,'🔍','내 경로 vs 정답 비교','최단 경로를 겹쳐 보고 실수 확인')
+  +gCard(126,'📅','오늘의 도전','매일 같은 문제 5건 · 하트 없음')
+  +'</svg>',
+  d:'힌트는 <b>배달 감각 Lv만큼 판마다 무료</b>이고, 다 쓰면 🪙 40코인에 쓸 수 있어요.',
+  tips:['🔍 비교 화면은 <b>별 1개를 받았을 때 특히</b> 봐 두세요 — 결정적으로 잘못 고른 지점을 표시해 줘요','실력이 늘면 힌트 없이도 보이기 시작해요 — 먼저 <b>픽업하러 들르는 순서</b>부터 그려 보는 게 요령이에요']},
+];
+function openGuide(after,fromStart){
+ let step=0, last=fromStart?2:GUIDE.length-1;   // 첫 실행은 소개 3컷까지만
+ const overlay=document.createElement('div');overlay.id='onboard';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','모두의 배달 사용법');
+ overlay.innerHTML='<div class="card"><div class="scroll" id="guideScroll"><div id="guidePane"></div><div class="step" id="guideStep"></div><h2 id="guideTitle"></h2><p id="guideDesc"></p><div class="tips" id="guideTips"></div></div><div class="actions"><button class="btn d sm" id="guideSkip">닫기</button><button class="btn d sm" id="guideBack">이전</button><button class="btn g sm" id="guideNext">다음 →</button></div><button class="more hidden" id="guideMore">📖 규칙까지 자세히 보기</button></div>';
+ document.body.appendChild(overlay);
  const close=()=>{LS.set('baedal_art_guide','1');overlay.remove();if(after)after();else $('howtoBtn').focus();};
- function paint(){$('guideImg').src='assets/baedal/onboarding-'+(step+1)+'.png';$('guideImg').alt=guideCopy[step][1];$('guideStep').textContent=(step+1)+' / 3';$('guideTitle').textContent=guideCopy[step][0];$('guideDesc').textContent=guideCopy[step][1];$('guideBack').disabled=step===0;$('guideNext').textContent=step===2?'배달 시작!':'다음 →';}
- $('guideSkip').onclick=close;$('guideBack').onclick=()=>{step=Math.max(0,step-1);paint();};$('guideNext').onclick=()=>{if(step===2)close();else{step++;paint();}};paint();$('guideNext').focus();
+ function paint(){ const g=GUIDE[step];
+  $('guidePane').innerHTML = g.svg || '<img src="assets/baedal/'+g.img+'" alt=""/>';
+  $('guideStep').textContent=(step+1)+' / '+(last+1);
+  $('guideTitle').textContent=(step+1)+'. '+g.t;
+  $('guideDesc').innerHTML=g.d;
+  $('guideTips').innerHTML=(g.tips||[]).map(s=>'<div>'+s+'</div>').join('');
+  $('guideTips').classList.toggle('hidden',!(g.tips&&g.tips.length));
+  $('guideBack').disabled=step===0;
+  $('guideNext').textContent = step<last ? '다음 →' : (fromStart?'배달 시작!':'닫기');
+  // 첫 실행 소개의 마지막 컷에서만 전체 사용법으로 넘어가는 길을 준다
+  $('guideMore').classList.toggle('hidden', !(fromStart && step===last && last<GUIDE.length-1));
+  $('guideScroll').scrollTop=0; }
+ $('guideSkip').onclick=close;
+ $('guideBack').onclick=()=>{ step=Math.max(0,step-1); paint(); };
+ $('guideNext').onclick=()=>{ if(step>=last) close(); else { step++; paint(); } };
+ $('guideMore').onclick=()=>{ last=GUIDE.length-1; step=3; paint(); $('guideNext').focus(); };
+ overlay.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+ paint(); $('guideNext').focus();
 }
-const startWithArt=$('startBtn').onclick;$('startBtn').onclick=()=>{if(LS.get('baedal_art_guide','0')!=='1')openGuide(startWithArt);else startWithArt();};
+const startWithArt=$('startBtn').onclick;$('startBtn').onclick=()=>{if(LS.get('baedal_art_guide','0')!=='1')openGuide(startWithArt,true);else startWithArt();};
 $('howtoBtn').onclick=()=>openGuide();
 
 renderRec(); renderWallet(); resize(); requestAnimationFrame(loop);
