@@ -81,24 +81,28 @@
      앵커 적응형 배너는 화면 높이에 따라 32/50/90dp 로 달라져서, 720dp 넘는 폰(요즘 대부분)
      에서는 90dp 인데 86px 만 올려 버튼 아랫부분이 광고에 덮였다. 덮인 데를 누르면 광고가 눌린다. */
   /* 첫 플레이 가이드 — 손가락이 실제로 하는 동작을 보여준다 */
-  #tut{position:fixed;inset:0;z-index:16;background:rgba(10,7,4,.88);color:#fff;display:flex;
+  /* 그림이 촘촘해져서 뒤 화면이 비치면 읽기 힘들다 — 거의 불투명하게 */
+  #tut{position:fixed;inset:0;z-index:16;background:rgba(10,7,4,.975);color:#fff;display:flex;
        flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
   #tut h3{font-size:22px;color:#ffcf5c;font-weight:900}
   #tut p{font-size:15px;line-height:1.7;color:#e9d6bf;max-width:300px}
-  #tutStage{position:relative;width:150px;height:250px;margin:4px 0}
-  #tutTile{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;width:62px;height:62px;
-           border-radius:10px;background:linear-gradient(135deg,#d8b27a,#9a7638)}
-  #tutGhost{position:absolute;left:50%;transform:translateX(-50%);top:4px;width:62px;height:62px;
-            border-radius:10px;border:3px dashed #ffe14d;opacity:.6}
-  #tutHand{position:absolute;left:50%;width:30px;height:30px;border-radius:50%;
-           background:rgba(255,255,255,.9);box-shadow:0 0 0 7px rgba(255,255,255,.22);
-           transform:translateX(-50%);bottom:26px}
-  #tut.s1 #tutTile{animation:tLift 2.4s ease-in-out infinite}
-  #tut.s1 #tutHand{animation:tLift 2.4s ease-in-out infinite}
-  #tut.s2 #tutTile{bottom:174px}
-  #tut.s2 #tutHand{animation:tSlam 1.5s ease-in infinite}
-  @keyframes tLift{0%,12%{bottom:12px}55%,100%{bottom:174px}}
-  @keyframes tSlam{0%,30%{bottom:188px;opacity:1}70%{bottom:26px;opacity:1}72%,100%{opacity:0}}
+  #tutStage{position:relative;width:178px;height:240px;margin:4px 0}
+  /* 한 동작(올렸다 바로 내리꽂기)을 한 번의 루프로 보여준다 */
+  @keyframes tCycle{0%,8%{bottom:12px}40%,50%{bottom:170px}60%,100%{bottom:12px}}
+  .tCyc{animation:tCycle 2.8s cubic-bezier(.3,0,.1,1) infinite}
+  /* 가이드 공용 조각 */
+  .tLine{position:absolute;left:0;right:0;height:0;border-top:3px solid #ffd75c}
+  .tLine.safe{border-top:2px dashed #8affb0}
+  .tLbl{position:absolute;font-size:11px;font-weight:800;white-space:nowrap}
+  .tZone{position:absolute;left:0;right:0}
+  .tMini{position:absolute;width:40px;height:40px;border-radius:8px;
+         background:linear-gradient(135deg,#d8b27a,#9a7638);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+  .tCap{font-size:12px;font-weight:800;color:#9a815f;margin-top:2px}
+  #tut .row{display:flex;gap:16px;align-items:flex-end;justify-content:center}
+  #tut .col{display:flex;flex-direction:column;align-items:center}
+  #tutBack{pointer-events:auto;background:none;color:#9a815f;border:none;font-size:14px;
+           font-weight:800;cursor:pointer;padding:6px 10px}
+  #tutNav{display:flex;gap:10px;align-items:center;justify-content:center}
   #tut .btn{pointer-events:auto;background:#ffcf5c;color:#5a3a10;font-size:19px;font-weight:900;
             border:none;border-radius:14px;padding:13px 38px;box-shadow:0 5px 0 #b5831f;cursor:pointer}
   #tutStep{font-size:13px;color:#9a815f;font-weight:800}
@@ -150,16 +154,15 @@
     <button id="tutBtn2">❓ 조작법</button>
   </div>
 </div>
-<div id="tut" class="hidden s1">
-  <div id="tutStep">1 / 2</div>
-  <h3 id="tutTitle">① 들어올리기</h3>
-  <div id="tutStage">
-    <div id="tutGhost"></div>
-    <div id="tutTile"></div>
-    <div id="tutHand"></div>
+<div id="tut" class="hidden">
+  <div id="tutStep">1 / 5</div>
+  <h3 id="tutTitle"></h3>
+  <div id="tutStage"></div>
+  <p id="tutDesc"></p>
+  <div id="tutNav">
+    <button id="tutBack">← 이전</button>
+    <button class="btn" id="tutNext">다음 →</button>
   </div>
-  <p id="tutDesc">화면을 <b>누른 채 위로</b> 올려요.<br/>노란 점선까지 올리면 딱 좋아요. <b>손은 떼지 마세요.</b></p>
-  <button class="btn" id="tutNext">다음 →</button>
 </div>
 <div id="over" class="hidden">
   <h2>게임 오버</h2>
@@ -1349,25 +1352,116 @@ $('drHome').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropag
 let tutStep=0;
 function tutSeen(){ try{ return localStorage.getItem('ddakji_tut')==='2'; }catch(e){ return false; } }
 function openTut(){ tutStep=0; paintTut(); $('tut').classList.remove('hidden'); }
-function paintTut(){
-  const t=$('tut');
-  t.classList.toggle('s1', tutStep===0); t.classList.toggle('s2', tutStep===1);
-  $('tutStep').textContent=(tutStep+1)+' / 2';
-  if(tutStep===0){
-    $('tutTitle').textContent='① 어디까지 올릴까';
-    $('tutDesc').innerHTML='누른 채 위로 올려요. <b>손은 떼지 마세요.</b><br/>'
-      + '<b style="color:#ffd75c">금선</b> 위면 넘어가고, <b style="color:#8affb0">초록선</b> 위면 안전해요.<br/>'
-      + '<b style="color:#ffd75c">금선에 붙일수록 점수 배수가 커집니다</b> — 대신 모자라면 실패.';
-    $('tutNext').textContent='다음 →';
-  } else {
-    $('tutTitle').textContent='② 과감하게 내리꽂기';
-    $('tutDesc').innerHTML='<b>손을 떼지 말고</b> 그대로 바닥까지 내려요.<br/>'
-      + '<b style="color:#ff9a6a">느리게 끌면 빗맞습니다.</b> 망설이지 말고 한 번에 꽂으세요.';
-    $('tutNext').textContent='해볼게요!';
-  }
+// 그림이 본문보다 먼저 읽힌다. 다섯 장 모두 '말로 설명한 걸 그대로 그린' 그림을 붙인다.
+// (예전엔 노란 점선 하나만 그려 놓고 본문은 금선·초록선을 말해서 서로 안 맞았다)
+const TUT_PAGES=[
+  { t:'① 한 동작으로 칩니다',
+    s:'move',
+    d:'화면을 <b>누른 채 위로</b> 올렸다가, <b>손을 떼지 말고</b> 그대로 바닥까지 내리꽂아요.<br/>'
+     + '탭 타이밍도, 손 떼는 순간도 없어요. <b>한 번의 손짓</b>이 전부입니다.' },
+  { t:'② 선이 두 개 있어요',
+    s:'lines',
+    d:'<b style="color:#ffd75c">금선</b> — 넘어가느냐 마느냐의 경계. 여기 못 미치면 실패해요.<br/>'
+     + '<b style="color:#8affb0">초록선</b> — 이 위로 올리면 거의 확실히 넘어갑니다.' },
+  { t:'③ 아슬아슬할수록 점수',
+    s:'mult',
+    d:'<b style="color:#ffd75c">금선에 바싹 붙일수록 배수가 커집니다</b> — 최대 7배.<br/>'
+     + '위로 올라갈수록 안전하지만 배수는 1배로 줄어요.<br/>'
+     + '<b>매 판 어디까지 붙일지 고르는 것</b>이 이 게임입니다.' },
+  { t:'④ 망설이면 빗나가요',
+    s:'speed',
+    d:'<b>내리치는 속도가 그대로 정확도</b>가 됩니다.<br/>'
+     + '천천히 끌어내리면 딱지가 비뚤게 꽂혀 바람이 새요.<br/>'
+     + '<b style="color:#8affb0">같은 높이에서 쳐도 과감하게 꽂은 쪽이 넘깁니다.</b>' },
+  { t:'⑤ 연속으로 쌓으세요',
+    s:'run',
+    d:'연속 성공마다 배수가 올라 <b>최대 5배</b>. 금선 배수와 <b>곱해집니다</b>.<br/>'
+     + '한 번 실패하면 연속은 처음부터, <b>목숨은 3개</b>.<br/>'
+     + '다 쓰면 그 판이 끝나요.' },
+];
+// 각 장의 그림. 인라인 스타일로 두어 CSS 를 늘리지 않는다.
+function tutStageHTML(kind){
+  const tile='background:linear-gradient(135deg,#d8b27a,#9a7638)';
+  if(kind==='move') return ''
+    + '<div style="position:absolute;inset:0">'
+    +   '<div class="tCyc tMini" style="left:50%;margin-left:-20px;bottom:12px;width:52px;height:52px;'+tile+'"></div>'
+    +   '<div class="tCyc" style="position:absolute;left:50%;margin-left:-15px;bottom:26px;width:30px;height:30px;'
+    +     'border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 0 0 7px rgba(255,255,255,.22)"></div>'
+    +   '<div class="tLbl" style="left:0;top:36px;color:#ffd75c">① 누른 채 위로 ↑</div>'
+    +   '<div class="tLbl" style="left:0;bottom:48px;color:#8affb0">② 그대로 바닥까지 ↓</div>'
+    + '</div>';
+  if(kind==='lines') return ''
+    + '<div style="position:absolute;inset:0">'
+    +   '<div class="tZone" style="bottom:0;height:96px;background:rgba(255,90,90,.16)"></div>'
+    +   '<div class="tZone" style="bottom:150px;top:0;background:rgba(90,220,130,.14)"></div>'
+    +   '<div class="tLine" style="bottom:96px"></div>'
+    +   '<div class="tLbl" style="right:0;bottom:101px;color:#ffd75c">금선</div>'
+    +   '<div class="tLine safe" style="bottom:150px"></div>'
+    +   '<div class="tLbl" style="right:0;bottom:155px;color:#8affb0">초록선</div>'
+    +   '<div class="tLbl" style="left:0;bottom:40px;color:#ff8a8a">여기선 안 넘어감</div>'
+    +   '<div class="tLbl" style="left:0;bottom:196px;color:#8affb0">여기면 안전</div>'
+    +   '<div class="tMini" style="left:50%;margin-left:-20px;bottom:100px;'+tile+'"></div>'
+    + '</div>';
+  if(kind==='mult') return ''
+    + '<div style="position:absolute;inset:0">'
+    +   '<div class="tLine" style="bottom:70px"></div>'
+    +   '<div class="tLbl" style="right:0;bottom:75px;color:#ffd75c">금선</div>'
+    +   '<div class="tLine safe" style="bottom:170px"></div>'
+    +   '<div class="tMini" style="left:4px;bottom:74px;'+tile+'"></div>'
+    +   '<div class="tLbl" style="left:48px;bottom:84px;color:#ffd75c;font-size:15px">x7</div>'
+    +   '<div class="tMini" style="left:4px;bottom:120px;'+tile+';opacity:.75"></div>'
+    +   '<div class="tLbl" style="left:48px;bottom:130px;color:#e9d6bf">x2.5</div>'
+    +   '<div class="tMini" style="left:4px;bottom:176px;'+tile+';opacity:.55"></div>'
+    +   '<div class="tLbl" style="left:48px;bottom:186px;color:#8affb0">x1 안전</div>'
+    + '</div>';
+  if(kind==='speed') return ''
+    + '<div class="row" style="height:100%">'
+    +   '<div class="col">'
+    +     '<div style="position:relative;width:60px;height:170px">'
+    +       '<div style="position:absolute;left:50%;margin-left:-26px;bottom:0;width:52px;height:52px;border-radius:9px;'+tile+'"></div>'
+    +       '<div style="position:absolute;left:50%;margin-left:-9px;top:6px;font-size:26px;color:#8affb0;line-height:.8">↓<br/>↓</div>'
+    +     '</div>'
+    +     '<div class="tCap" style="color:#8affb0">빠르게 = 정타</div>'
+    +   '</div>'
+    +   '<div class="col">'
+    +     '<div style="position:relative;width:60px;height:170px">'
+    +       '<div style="position:absolute;left:50%;margin-left:-26px;bottom:0;width:52px;height:52px;border-radius:9px;'
+    +         tile+';transform:rotate(22deg)"></div>'
+    +       '<div style="position:absolute;left:50%;margin-left:-7px;top:34px;font-size:22px;color:#ff8a6a">↓</div>'
+    +     '</div>'
+    +     '<div class="tCap" style="color:#ff8a6a">느리면 빗맞음</div>'
+    +   '</div>'
+    + '</div>';
+  return ''      // run
+    + '<div class="col" style="height:100%;justify-content:center;gap:16px">'
+    +   '<div><div class="tCap" style="color:#e9d6bf;margin-bottom:6px">연속 배수</div>'
+    +     '<div style="display:flex;gap:6px;align-items:flex-end">'
+    +       '<div style="width:26px;height:22px;border-radius:5px;background:#5a4a2a"></div>'
+    +       '<div style="width:26px;height:38px;border-radius:5px;background:#8a6a2a"></div>'
+    +       '<div style="width:26px;height:56px;border-radius:5px;background:#ffd75c"></div>'
+    +     '</div>'
+    +     '<div class="tCap">x1 → x5</div></div>'
+    +   '<div><div class="tCap" style="color:#e9d6bf;margin-bottom:6px">목숨</div>'
+    +     '<div style="display:flex;gap:7px">'
+    +       '<div style="width:22px;height:22px;border-radius:6px;background:#c86a5a"></div>'
+    +       '<div style="width:22px;height:22px;border-radius:6px;background:#c86a5a"></div>'
+    +       '<div style="width:22px;height:22px;border-radius:6px;background:#c86a5a"></div>'
+    +     '</div></div>'
+    + '</div>';
 }
+function paintTut(){
+  const p=TUT_PAGES[tutStep];
+  $('tutStep').textContent=(tutStep+1)+' / '+TUT_PAGES.length;
+  $('tutTitle').textContent=p.t;
+  $('tutStage').innerHTML=tutStageHTML(p.s);
+  $('tutDesc').innerHTML=p.d;
+  $('tutBack').style.visibility = tutStep===0 ? 'hidden' : 'visible';
+  $('tutNext').textContent = tutStep===TUT_PAGES.length-1 ? '해볼게요!' : '다음 →';
+}
+$('tutBack').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation();
+  if(tutStep>0){ tutStep--; paintTut(); } });
 $('tutNext').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation();
-  if(tutStep===0){ tutStep=1; paintTut(); }
+  if(tutStep<TUT_PAGES.length-1){ tutStep++; paintTut(); }
   else { $('tut').classList.add('hidden'); try{localStorage.setItem('ddakji_tut','2');}catch(e2){} }
 });
 $('muteBtn').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); muted=!muted; try{localStorage.setItem('ddakji_mute',muted?'1':'0');}catch(e2){} renderMute(); if(!muted){ initAudio(); tone(660,0.05,'square',0.08); } }); renderMute();
