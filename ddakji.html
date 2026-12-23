@@ -1252,7 +1252,7 @@ async function renderLB(){
 }
 function openLB(){ $('lb').classList.remove('hidden'); submitScore().then(renderLB).catch(()=>renderLB()); }
 $('lbBtn2').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); openLB(); });
-$('tutBtn2').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); openTut(); });
+$('tutBtn2').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); openTut(true); });
 $('lbClose').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); $('lb').classList.add('hidden'); });
 $('lbNameBtn').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); const n=prompt('랭킹에 표시할 이름 (최대 12자)', getName()); if(n&&n.trim()){ localStorage.setItem('ddakji_name', n.trim().slice(0,12)); submitScore().then(renderLB).catch(()=>renderLB()); } });
 
@@ -1351,7 +1351,8 @@ $('drHome').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropag
 // ---- 첫 플레이 가이드 ----
 let tutStep=0;
 function tutSeen(){ try{ return localStorage.getItem('ddakji_tut')==='2'; }catch(e){ return false; } }
-function openTut(){ tutStep=0; paintTut(); $('tut').classList.remove('hidden'); }
+// full=true 면 전부(조작법 버튼), 아니면 핵심 5장만(첫 플레이)
+function openTut(full){ tutLimit = full ? TUT_PAGES.length : 5; tutStep=0; paintTut(); $('tut').classList.remove('hidden'); }
 // 그림이 본문보다 먼저 읽힌다. 다섯 장 모두 '말로 설명한 걸 그대로 그린' 그림을 붙인다.
 // (예전엔 노란 점선 하나만 그려 놓고 본문은 금선·초록선을 말해서 서로 안 맞았다)
 const TUT_PAGES=[
@@ -1378,7 +1379,25 @@ const TUT_PAGES=[
     d:'연속 성공마다 배수가 올라 <b>최대 5배</b>. 금선 배수와 <b>곱해집니다</b>.<br/>'
      + '한 번 실패하면 연속은 처음부터, <b>목숨은 3개</b>.<br/>'
      + '다 쓰면 그 판이 끝나요.' },
+  // 여기부터는 첫 플레이 때 안 보여준다. 처음엔 치는 법만 알면 되고,
+  // 이 셋은 몇 판 해 본 뒤에 궁금해지는 것들이다. 조작법 버튼으로 언제든 열린다.
+  { t:'⑥ 엽전으로 영구 강화',
+    s:'shop',
+    d:'치면 <b>엽전</b>이 쌓이고, <b>🔨 강화</b>에서 영구히 올립니다.<br/>'
+     + '<b>💪 힘</b> 넘기는 데 드는 힘이 줄고 · <b>🎯 정확도</b> 조준이 빗나가도 덜 손해<br/>'
+     + '<b>🐢 집중력</b> 손 떨림이 줄고 · <b>🪙 엽전 복</b> 엽전을 더 받아요.' },
+  { t:'⑦ 딱지 도감 12종',
+    s:'dex',
+    d:'넘긴 딱지는 <b>📖 도감</b>에 모입니다. 전부 <b>12종</b>.<br/>'
+     + '<b style="color:#7cf6ff">✨레어는 점수 2배</b>, <b style="color:#ffcf5c">👑전설은 3배</b>로 들어와요.<br/>'
+     + '귀한 딱지가 나오면 그 판이 크게 벌립니다.' },
+  { t:'⑧ 대결 모드',
+    s:'duel',
+    d:'엽전을 <b>걸고</b> 상대와 번갈아 칩니다. <b>2판 먼저</b> 이기면 승리.<br/>'
+     + '이기면 건 엽전을 따고 <b>상대 딱지까지 도감에 들어와요.</b><br/>'
+     + '지면 건 만큼 잃습니다 — 귀한 딱지를 든 상대일수록 잘 칩니다.' },
 ];
+let tutLimit=TUT_PAGES.length;   // 첫 플레이에서는 5장까지만
 // 각 장의 그림. 인라인 스타일로 두어 CSS 를 늘리지 않는다.
 function tutStageHTML(kind){
   const tile='background:linear-gradient(135deg,#d8b27a,#9a7638)';
@@ -1432,6 +1451,50 @@ function tutStageHTML(kind){
     +     '<div class="tCap" style="color:#ff8a6a">느리면 빗맞음</div>'
     +   '</div>'
     + '</div>';
+  if(kind==='shop'){
+    const bar=(lv,max)=>{ let h=''; for(let i=0;i<max;i++) h+='<div style="width:13px;height:9px;border-radius:2px;background:'
+      +(i<lv?'#ffd75c':'#4a3a22')+'"></div>'; return '<div style="display:flex;gap:3px">'+h+'</div>'; };
+    const row=(ic,nm,lv,max)=>'<div style="display:flex;align-items:center;gap:7px;margin:6px 0">'
+      +'<span style="font-size:17px">'+ic+'</span>'
+      +'<span style="font-size:12px;font-weight:800;color:#e9d6bf;width:52px;text-align:left">'+nm+'</span>'
+      + bar(lv,max)+'</div>';
+    return '<div class="col" style="height:100%;justify-content:center">'
+      + '<div class="tCap" style="color:#ffd75c;font-size:14px;margin-bottom:4px">🪙 엽전</div>'
+      + row('💪','힘',3,5) + row('🎯','정확도',2,5) + row('🐢','집중력',2,4) + row('🪙','엽전 복',1,5)
+      + '</div>';
+  }
+  if(kind==='dex'){
+    const cells=[['#e8534e',''],['#4e86e8',''],['#4eb86a',''],
+                 ['#ff8a2a','x2'],['#ff7ab0','x2'],['#ffd75c','x3']];
+    let g='';
+    cells.forEach(c=>{ g+='<div style="position:relative;width:44px;height:44px;border-radius:8px;'
+      +'background:linear-gradient(135deg,'+c[0]+',rgba(0,0,0,.45))">'
+      +(c[1]?'<div style="position:absolute;right:2px;bottom:1px;font-size:10px;font-weight:900;color:#fff;'
+      +'text-shadow:0 1px 2px #000">'+c[1]+'</div>':'')+'</div>'; });
+    return '<div class="col" style="height:100%;justify-content:center;gap:8px">'
+      + '<div style="display:grid;grid-template-columns:repeat(3,44px);gap:8px">'+g+'</div>'
+      + '<div class="tCap">일반 · <span style="color:#7cf6ff">✨레어 x2</span> · <span style="color:#ffcf5c">👑전설 x3</span></div>'
+      + '<div class="tCap" style="color:#9a815f">12종 수집</div>'
+      + '</div>';
+  }
+  if(kind==='duel') return ''
+    + '<div class="col" style="height:100%;justify-content:center;gap:10px">'
+    +   '<div class="tCap" style="color:#ffd75c;font-size:14px">🪙 엽전을 걸고</div>'
+    +   '<div class="row" style="align-items:center;gap:12px">'
+    +     '<div class="col"><div style="width:48px;height:48px;border-radius:9px;'+tile+'"></div>'
+    +       '<div class="tCap" style="color:#8affb0">나</div></div>'
+    +     '<div style="font-size:18px;color:#ff8a6a;font-weight:900">VS</div>'
+    +     '<div class="col"><div style="width:48px;height:48px;border-radius:9px;'
+    +       'background:linear-gradient(135deg,#ff8a2a,#7a3a10)"></div>'
+    +       '<div class="tCap" style="color:#ff9a9a">상대</div></div>'
+    +   '</div>'
+    +   '<div style="display:flex;gap:6px;align-items:center">'
+    +     '<div style="width:20px;height:20px;border-radius:5px;background:#ffd75c"></div>'
+    +     '<div style="width:20px;height:20px;border-radius:5px;background:#ffd75c"></div>'
+    +     '<div style="width:20px;height:20px;border-radius:5px;background:#4a3a22"></div>'
+    +   '</div>'
+    +   '<div class="tCap">2판 먼저 이기면 승리</div>'
+    + '</div>';
   return ''      // run
     + '<div class="col" style="height:100%;justify-content:center;gap:16px">'
     +   '<div><div class="tCap" style="color:#e9d6bf;margin-bottom:6px">연속 배수</div>'
@@ -1451,17 +1514,17 @@ function tutStageHTML(kind){
 }
 function paintTut(){
   const p=TUT_PAGES[tutStep];
-  $('tutStep').textContent=(tutStep+1)+' / '+TUT_PAGES.length;
+  $('tutStep').textContent=(tutStep+1)+' / '+tutLimit;
   $('tutTitle').textContent=p.t;
   $('tutStage').innerHTML=tutStageHTML(p.s);
   $('tutDesc').innerHTML=p.d;
   $('tutBack').style.visibility = tutStep===0 ? 'hidden' : 'visible';
-  $('tutNext').textContent = tutStep===TUT_PAGES.length-1 ? '해볼게요!' : '다음 →';
+  $('tutNext').textContent = tutStep===tutLimit-1 ? (tutLimit===TUT_PAGES.length?'닫기':'해볼게요!') : '다음 →';
 }
 $('tutBack').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation();
   if(tutStep>0){ tutStep--; paintTut(); } });
 $('tutNext').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation();
-  if(tutStep<TUT_PAGES.length-1){ tutStep++; paintTut(); }
+  if(tutStep<tutLimit-1){ tutStep++; paintTut(); }
   else { $('tut').classList.add('hidden'); try{localStorage.setItem('ddakji_tut','2');}catch(e2){} }
 });
 $('muteBtn').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); muted=!muted; try{localStorage.setItem('ddakji_mute',muted?'1':'0');}catch(e2){} renderMute(); if(!muted){ initAudio(); tone(660,0.05,'square',0.08); } }); renderMute();
