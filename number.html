@@ -321,8 +321,110 @@
   .bprev{display:flex;gap:9px;justify-content:center;align-items:center;opacity:.5}
   #help .hrow{font-size:15.5px;line-height:1.65;max-width:330px;color:#cfe}
   #help #helpRows{display:flex;flex-direction:column;align-items:center;gap:8px}
-  #help #helpMore{font-size:12.5px;line-height:1.55;max-width:330px;color:#8892b0;text-align:center}
   #help b{color:#7cf6ff}
+  /* ── 🎓 따라 하는 튜토리얼 ────────────────────────────────
+     걸음마다 위에서부터: 진행 표시 → 제목 → 연습판(#tutStage) → 설명 → 버튼.
+     제목과 버튼 줄에 auto 마진을 줘서, 화면이 길면 가운데 묶음이 떠 있고 버튼은 바닥에,
+     화면이 짧으면 위에서부터 쌓이고 스크롤된다(랭킹·도움말과 같은 방식). */
+  #tut{position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+    background:linear-gradient(180deg,#0c1427 0%,#080b17 55%,#05070f 100%);gap:9px;text-align:center;
+    padding:calc(12px + env(safe-area-inset-top,0px)) 18px 0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  #tut>*{flex:0 0 auto;box-sizing:border-box;width:min(100%,352px)}
+  #tutTop{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:800;color:#8fa8c4}
+  #tutPart b{color:#7cf6ff}
+  .tlink{background:transparent;border:1px solid rgba(255,255,255,.2);color:#cfe;border-radius:999px;
+    padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit}
+  .tlink:active{background:rgba(255,255,255,.12)}
+  #tutBar{display:flex;gap:4px}
+  #tutBar i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.12)}
+  #tutBar i.done{background:rgba(124,246,255,.45)}
+  #tutBar i.on{background:#7cf6ff;box-shadow:0 0 8px rgba(124,246,255,.6)}
+  #tutH{font-size:21px;font-weight:900;line-height:1.3;margin-top:auto;word-break:keep-all}
+  /* 연습판 — 실제 플레이 화면을 줄여 놓은 것(위에 목표, 가운데 큰 숫자, 아래 수열) */
+  #tutStage{position:relative;height:230px;border-radius:18px;border:1px solid rgba(124,246,255,.22);
+    background:radial-gradient(120% 90% at 50% 0%,rgba(124,246,255,.10),rgba(124,246,255,.02) 60%),rgba(8,12,24,.7);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;
+    cursor:pointer;-webkit-tap-highlight-color:transparent}
+  #tutStage.roll{border-color:rgba(201,163,255,.5);
+    background:radial-gradient(120% 90% at 50% 0%,rgba(150,90,255,.22),rgba(90,50,160,.05) 60%),rgba(8,12,24,.7)}
+  #tutStage.flashOk{animation:tfOk .4s ease-out}
+  #tutStage.flashBad{animation:tfBad .4s ease-out}
+  @keyframes tfOk{0%{box-shadow:inset 0 0 0 3px #5cffb0,0 0 26px rgba(92,255,176,.45)}100%{box-shadow:inset 0 0 0 0 rgba(92,255,176,0)}}
+  @keyframes tfBad{0%{box-shadow:inset 0 0 0 3px #ff5a6e,0 0 26px rgba(255,90,110,.45)}100%{box-shadow:inset 0 0 0 0 rgba(255,90,110,0)}}
+  #tutTag{position:absolute;top:10px;left:12px;font-size:11px;font-weight:800;color:#8fa8c4}
+  #tutChip{position:absolute;top:7px;right:9px;font-size:12px;font-weight:900;color:#ffd34d;
+    background:rgba(255,211,77,.1);border:1px solid rgba(255,211,77,.3);border-radius:999px;padding:3px 10px}
+  #tutChip:empty{display:none}
+  #tutTgtRow{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:800;color:#8fa;margin-top:18px;height:38px}
+  #tutTgt{font-size:34px;font-weight:900;color:#7cf6ff;line-height:1;min-width:40px;text-shadow:0 0 16px rgba(124,246,255,.5)}
+  #tutChain{font-size:15px;font-weight:900;letter-spacing:1px}
+  #tutChain:empty{display:none}
+  #tutChain .done{color:#5cffb0}
+  #tutChain .now{color:#ffe14d;text-shadow:0 0 12px rgba(255,225,77,.8)}
+  #tutChain .todo{color:#5a6684}
+  #tutCur{font-size:80px;font-weight:900;line-height:1;height:86px;display:flex;align-items:center;justify-content:center;color:#eef}
+  #tutCur.pop{animation:tpop .14s ease-out}
+  @keyframes tpop{0%{transform:scale(1.1)}100%{transform:scale(1)}}
+  #tutCur.roll{color:#c9a3ff}
+  #tutCur.on{color:#ffe14d;text-shadow:0 0 30px rgba(255,225,77,.9)}
+  #tutCur.ok{color:#5cffb0;text-shadow:0 0 24px rgba(92,255,176,.7)}
+  #tutCur.bad{color:#ff5a6e;text-shadow:0 0 24px rgba(255,90,110,.7)}
+  /* 숫자 스프라이트 — setNum() 이 .spr 을 붙이고 <i> 를 깐다. #cur/#targetN 과 같은 마스크 방식 */
+  .tnum.spr{display:flex;align-items:center;justify-content:center;font-size:0;line-height:0}
+  .tnum.spr>i{display:block;width:var(--dw);height:var(--dh);margin:0 var(--dm);background-color:currentColor;
+    -webkit-mask-size:contain;mask-size:contain;-webkit-mask-position:center;mask-position:center;
+    -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+  #tutTgt.spr{filter:drop-shadow(0 0 10px rgba(124,246,255,.6))}
+  #tutCur.spr.on{filter:drop-shadow(0 0 22px rgba(255,225,77,.85))}
+  #tutCur.spr.ok{filter:drop-shadow(0 0 20px rgba(92,255,176,.7))}
+  #tutCur.spr.bad{filter:drop-shadow(0 0 20px rgba(255,90,110,.7))}
+  #tutSeq{font-size:17px;color:#5a6684;font-weight:700;letter-spacing:1px;height:22px}
+  #tutFb{font-size:13.5px;font-weight:800;color:#9fb0cc;min-height:20px;padding:0 10px;line-height:1.4;word-break:keep-all}
+  #tutFb.ok{color:#5cffb0}
+  #tutFb.bad{color:#ff8a98}
+  #tutFb.go{color:#ffe14d}
+  #tutFb b{color:#fff}
+  #tutChoice{display:flex;flex-direction:column;align-items:center;margin-top:18px}
+  #tutCseq{font-size:30px;font-weight:900;color:#7cf6ff;letter-spacing:1px;text-shadow:0 0 14px rgba(124,246,255,.45)}
+  #tutCbar{width:210px;height:8px;background:rgba(255,255,255,.1);border-radius:5px;overflow:hidden;margin:10px 0 12px}
+  #tutCfill{height:100%;width:100%;background:linear-gradient(90deg,#5cffb0,#ffd34d,#ff5a6e)}
+  #tutCbtns{display:flex;gap:10px;justify-content:center;margin-bottom:6px}
+  #tutCbtns .cbtn{padding:10px 0;font-size:26px;min-width:78px;border-radius:14px;box-shadow:0 4px 0 #12203a;font-family:inherit}
+  #tutInfo{width:100%;box-sizing:border-box;padding:0 16px;display:flex;flex-direction:column;gap:8px;text-align:left}
+  .trow{display:flex;align-items:center;gap:11px;font-size:13.5px;font-weight:700;color:#cfe;line-height:1.35;word-break:keep-all}
+  .trow .ti{flex:0 0 32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:18px;
+    border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+  .trow b{color:#7cf6ff}
+  /* 걸음 종류(data-k)에 따라 연습판 안에서 보일 것만 남긴다 */
+  #tutStage[data-k="info"]>:not(#tutInfo){display:none}
+  #tutStage:not([data-k="info"])>#tutInfo{display:none}
+  #tutStage:not([data-k="choice"])>#tutChoice{display:none}
+  #tutStage[data-k="choice"]>#tutTgtRow,#tutStage[data-k="choice"]>#tutChain,
+  #tutStage[data-k="choice"]>#tutCur,#tutStage[data-k="choice"]>#tutSeq{display:none}
+  #tutStage[data-k="watch"]>#tutTgtRow{visibility:hidden}
+  #tutStage[data-k="watch"],#tutStage[data-k="info"]{cursor:default}
+  #tutD{font-size:14px;line-height:1.6;color:#cfe;text-align:left;min-height:90px;word-break:keep-all}
+  #tutD b{color:#7cf6ff}
+  /* 버튼 줄은 바닥에 붙여 둔다(sticky) — 작은 폰 + 배너처럼 화면이 모자라 내용이 넘쳐도 '다음'은 늘 보이고,
+     설명이 그 뒤로 스크롤된다. 판의 아래 여백은 이 줄이 대신 갖는다(바닥색으로 덮어야 글이 비치지 않는다) */
+  #tutBtns{display:flex;gap:8px;margin-top:auto;position:sticky;bottom:0;padding:10px 0 18px;
+    background:linear-gradient(180deg,rgba(5,7,15,0) 0,#05070f 12px)}
+  #tutBtns .btn{flex:1;margin:0;padding:14px 6px;font-size:17px;white-space:nowrap}
+  #tutBtns.three .btn{font-size:15px}
+  @media (max-width:340px){ #tutBtns.three .btn{font-size:13.5px} #tutBtns.three #tutPrev{flex:0 0 60px} }
+  #tutBtns #tutPrev{flex:0 0 82px;background:#20263c;box-shadow:0 6px 0 #10131f}
+  #tutBtns #tutAlt{background:#20263c;box-shadow:0 6px 0 #10131f}
+  #tutNext.soft{background:#20263c;box-shadow:0 6px 0 #10131f;color:#cfe}
+  #tutNext.pulse{animation:tnp 1.1s ease-in-out infinite}
+  @keyframes tnp{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+  #helpBtn{position:relative}
+  #tutNew{position:absolute;top:-7px;right:-4px;background:#ff5a6e;color:#fff;font-size:10px;font-weight:900;
+    border-radius:9px;padding:1px 5px}
+  /* 📖 한 장 요약 — 일곱 줄이 처음부터 다 펼쳐진다. 작은 화면(360×640) 한 장에 들어가게 줄이고,
+     소리 버튼(z 14) 밑에 첫 줄이 깔리지 않게 판을 그 위로 올린다 */
+  #help{z-index:15}
+  #help h1{font-size:24px}
+  #help .hrow{font-size:14.5px;line-height:1.55;word-break:keep-all}
   /* ── 📣 하단 배너 자리 비우기 ──────────────────────────────
      AdMob 배너는 웹뷰를 줄이는 게 아니라 웹뷰 '위에' 떠서 바닥을 덮는다.
      그래서 배너가 떠 있는 동안만 패널 바닥을 그만큼 끌어올린다.
@@ -330,7 +432,7 @@
      배너가 없으면 0px 이라 레이아웃은 한 픽셀도 안 바뀐다.
      ⚠️ 패널마다 padding 을 따로 손대면 또 어긋난다 — 자리 비우기는 이 블록에서만. */
   :root{--adPad:0px}
-  #start,#over,#lb,#shop,#ranks,#daily,#help{bottom:var(--adPad)}
+  #start,#over,#lb,#shop,#ranks,#daily,#help,#tut{bottom:var(--adPad)}
   #ver{bottom:calc(6px + env(safe-area-inset-bottom,0px) + var(--adPad))}
   /* 상점은 스크롤이 없어서 360x640 에서는 배너 없이도 '닫기'가 화면 밖으로 11px
      잘려 있었다. 바닥을 더 끌어올리면 더 안 보이니 다른 패널처럼 스크롤을 준다. */
@@ -390,18 +492,18 @@
   <div id="navRow">
     <button class="btn" id="lbBtn"><img class="art" src="img/number/ui/ui_trophy.webp" alt="" width="16" height="16" data-fb="🏆" onerror="uiFB(this)"/> 랭킹</button>
     <button class="btn" id="shopBtn"><img class="art" src="img/number/ui/ui_shop.webp" alt="" width="16" height="16" data-fb="🛒" onerror="uiFB(this)"/> 상점</button>
-    <button class="btn" id="helpBtn"><img class="art" src="img/number/ui/ui_help.webp" alt="" width="16" height="16" data-fb="📖" onerror="uiFB(this)"/> 방법</button>
+    <button class="btn" id="helpBtn"><img class="art" src="img/number/ui/ui_help.webp" alt="" width="16" height="16" data-fb="📖" onerror="uiFB(this)"/> 방법<span id="tutNew" class="hidden">NEW</span></button>
   </div>
   <div id="boostRow"></div>
   <div id="dailyBox"></div>
-  <div id="changelog">🆕 <b id="clVer">v4.3</b> · <span id="clNote">하단 광고가 <b>버튼을 가리지 않도록</b> 수정 · 상점·랭킹 화면 스크롤</span></div>
+  <div id="changelog">🆕 <b id="clVer">v4.4</b> · <span id="clNote">직접 눌러 보며 배우는 <b>튜토리얼</b> 추가 · 📖 방법에서 언제든 다시</span></div>
 </div>
 
 <div id="help" class="hidden">
   <h1><img class="art" src="img/number/ui/ui_help.webp" alt="" width="24" height="24" data-fb="📖" onerror="uiFB(this)"/> <span id="helpTitle">게임 방법</span></h1>
   <div id="helpRows"></div>
-  <div id="helpMore" class="hidden">나머지 규칙(⚡롤링 · 🔢선택형 · 🔗체인)은 처음 나올 때 화면이 알려줘요. 전체 설명은 홈의 <b>📖 방법</b>에 있어요.</div>
-  <button class="btn" id="helpClose" style="align-self:center">알겠어요</button>
+  <button class="tlink" id="helpTut" style="align-self:center;margin-top:4px">🎓 따라 하며 배우기</button>
+  <button class="btn" id="helpClose" style="align-self:center">닫기</button>
 </div>
 
 <div id="over" class="hidden">
@@ -485,7 +587,31 @@
   <div id="shopList"></div>
   <button class="btn" id="shopClose" style="margin-top:6px">닫기</button>
 </div>
-<div id="ver">v4.3 · 배너 가림 수정</div>
+<div id="tut" class="hidden">
+  <div id="tutTop">
+    <span id="tutPart"></span>
+    <span><button class="tlink" id="tutSum">📖 요약</button> <button class="tlink" id="tutSkip">건너뛰기 ✕</button></span>
+  </div>
+  <div id="tutBar"></div>
+  <div id="tutH"></div>
+  <div id="tutStage" data-k="watch">
+    <div id="tutTag"></div><div id="tutChip"></div>
+    <div id="tutTgtRow"><span id="tutTgtL">🎯 이 숫자에서 멈춰!</span><div id="tutTgt" class="tnum">–</div></div>
+    <div id="tutChain"></div>
+    <div id="tutCur" class="tnum">–</div>
+    <div id="tutSeq"></div>
+    <div id="tutChoice"><div id="tutCseq"></div><div id="tutCbar"><div id="tutCfill"></div></div><div id="tutCbtns"></div></div>
+    <div id="tutInfo"></div>
+    <div id="tutFb"></div>
+  </div>
+  <div id="tutD"></div>
+  <div id="tutBtns">
+    <button class="btn" id="tutPrev">← 이전</button>
+    <button class="btn" id="tutAlt">더 배우기 →</button>
+    <button class="btn" id="tutNext">다음 →</button>
+  </div>
+</div>
+<div id="ver">v4.4 · 따라 하는 튜토리얼</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -1537,20 +1663,235 @@ $('muteBtn').onclick=(e)=>{ e.stopPropagation(); sfxOn=!sfxOn; try{ localStorage
 renderMute();
 $('startBtn').onclick=()=>start();
 $('homeBtn').onclick=()=>goHome();
-// 📖 게임 방법 — 첫 실행은 '핵심 3줄'만.
-// 롤링(4연속)·선택형(6)·체인(6)은 아직 본 적도 없는 규칙이라 먼저 읽히면 그냥 닫는다.
-// 전문 7줄은 홈의 '방법' 버튼에서 그대로 볼 수 있다.
-const HELP_CORE=["① 숫자가 <b>일정한 규칙</b>으로 올라갑니다. 아래 수열(<b>3 → 6 → 9</b>)에서 규칙을 읽으세요.", "② 위의 <b>목표 숫자</b>와 <b>똑같아지는 순간</b> 아무 곳이나 탭!", "③ 빠를수록 <b style=\"color:#ffe14d\">PERFECT</b> — 연속하면 점수 배수가 올라갑니다."];
+// 📖 한 장 요약 — 규칙 7줄을 한 화면에. 자세한 설명은 아래 튜토리얼(openTut)이 맡는다.
+// 홈의 '방법' 버튼은 튜토리얼을 열고, 이 요약은 튜토리얼 오른쪽 위 '📖 요약'으로 온다.
 const HELP_FULL=["① 숫자가 <b>일정한 규칙</b>으로 올라갑니다. 아래 수열(<b>3 → 6 → 9</b>)을 보고 규칙을 읽으세요.", "② 화면 위 <b>목표 숫자</b>와 <b>똑같아지는 순간</b> 아무 곳이나 탭! 지나치거나 다른 숫자에서 멈추면 실패입니다.", "③ <b style=\"color:#ffe14d\">PERFECT</b>(목표 도달 직후 반응)를 연속하면 점수 배수가 <b>최대 ×5</b>까지 올라갑니다.", "④ <b style=\"color:#c9a3ff\">⚡ 롤링</b>은 숫자가 빙글빙글 — 감으로 목표에서 STOP. 성공하면 <b style=\"color:#ffd34d\">💛 생명 +1</b>(최대 3), 실패해도 손해 없습니다.", "⑤ <b style=\"color:#7cf6ff\">🔢 선택형</b>은 수열의 다음 숫자를 버튼으로 고르세요(제한시간 있음).", "⑥ 후반엔 <b style=\"color:#ffd34d\">🔗 체인 목표</b>가 나옵니다. 목표를 연달아 맞히면 보너스가 크게 붙습니다.", "⑦ 점수는 <b>누적 랭크</b>로 쌓이고, 코인으로 <b>테마·부스터</b>를 살 수 있어요."];
-function openHelp(full){
-  $('helpTitle').textContent = full?'게임 방법':'30초면 끝';
-  $('helpRows').innerHTML = (full?HELP_FULL:HELP_CORE).map(t=>'<div class="hrow">'+t+'</div>').join('');
-  $('helpMore').classList.toggle('hidden', !!full);
-  $('helpClose').textContent = full?'닫기':'알겠어요, 시작!';
+function openHelp(){
+  $('helpTitle').textContent='한 장 요약';
+  $('helpRows').innerHTML = HELP_FULL.map(t=>'<div class="hrow">'+t+'</div>').join('');
   $('help').classList.remove('hidden');
 }
-$('helpBtn').onclick=()=>openHelp(true);
 $('helpClose').onclick=()=>{ $('help').classList.add('hidden'); try{ localStorage.setItem('num_seen_help','1'); }catch(e){} };
+// ── 🎓 따라 하는 튜토리얼 ────────────────────────────────────────────
+// 왜: 글로 된 도움말로는 '언제 눌러야 하는지'가 전달되지 않았다. 이 게임은 타이밍이 전부라
+//     읽는 설명이 아니라 직접 눌러 보는 연습판이 필요하다. 형식은 한방·딱지치기와 같은 걸음 방식.
+// 구성: 기본편 TUT_BASIC 걸음 + 심화편. 첫 실행은 기본편 끝에서 '바로 시작 / 더 배우기'로 갈린다 —
+//     아직 본 적 없는 규칙(롤링·선택형·체인)까지 한꺼번에 밀어 넣으면 읽지 않고 닫는다.
+// 격리: 연습판은 실제 게임 상태(score·hits·coins·미션·랭킹·광고)를 전혀 건드리지 않는다.
+//     타이머는 전부 tutLater() 로 걸고 tutHalt() 가 한 번에 끈다.
+// ⚠️ 판정 창·배수·롤링 간격은 실제 값(TUT_PERFECT_MS=judge 의 190, MULT_STEP, ROLL_MS, CHOICE_MS)을
+//     그대로 쓴다. judge() 를 바꾸면 TUT_PERFECT_MS 도 같이 바꿀 것 — 문구의 '0.19초'는 거기서 나온다.
+const TUT_BASIC=4;
+const TUT_PERFECT_MS=190;
+const TUT=[
+  { k:'watch', quiz:true, tag:'👀 시범', h:'숫자가 규칙대로 바뀌어요', ms:850,
+    d:'가운데 큰 숫자가 <b>일정한 간격</b>으로 바뀌고, 아래 줄에는 <b>지나온 숫자</b>가 남아요. 몇씩 바뀌는지 읽어 보세요 — 잠시 뒤 답이 나와요. 이 간격을 읽어내는 게 게임의 전부예요.',
+    demos:[{c:'+2씩',v:[2,4,6,8,10]},{c:'+5씩',v:[5,10,15,20,25]},{c:'+3씩',v:[4,7,10,13,16]}] },
+  { k:'tap', hint:true, tag:'👆 연습판 · 여기를 누르세요', h:'목표 숫자가 되는 순간, 탭!', ms:900, hold:1500,
+    d:'위쪽 <b>목표</b>와 가운데 숫자가 <b>똑같아지는 순간</b> 화면 아무 곳이나 누르면 성공! 다른 숫자에서 누르거나 목표를 지나치면 실패예요. <b>연습판을 직접 눌러 보세요</b> — 틀려도 괜찮아요.',
+    rounds:[{s:3,st:3,t:[15]},{s:2,st:2,t:[10]},{s:5,st:5,t:[20]}] },
+  { k:'tap', timing:true, tag:'👆 연습판 · 타이밍 연습', h:'빨리 누를수록 PERFECT', ms:600, hold:600,
+    d:'목표가 뜨고 <b>'+(TUT_PERFECT_MS/1000)+'초 안</b>에 누르면 <b style="color:#ffe14d">PERFECT</b>, 늦으면 GOOD. 보고 누르면 늦으니 간격을 세며 <b>미리 준비</b>하세요. PERFECT <b>'+MULT_STEP+'연속마다</b> 점수 배수 +1(최대 ×5), GOOD이면 ×1로 돌아가요.',
+    rounds:[{s:4,st:4,t:[20]},{s:3,st:3,t:[12]},{s:6,st:6,t:[30]},{s:2,st:2,t:[12]}] },
+  { k:'info', h:'💛 생명이 한 번 막아줘요',
+    d:'한 판은 <b>생명 1개</b>로 시작해요. 생명이 있으면 틀려도 하나 쓰고 계속하고, 없을 때 틀리면 판이 끝나요. 끝나도 <b>광고를 보면 그 자리에서 이어하기</b>(한 판에 '+MAX_REVIVE+'번)를 할 수 있어요.',
+    rows:[['💛','생명이 있으면 → <b>실수 한 번은 통과</b>'],['💥','생명이 없으면 → <b>게임 오버</b>'],
+          ['🎬','광고 보고 <b>이어하기</b> · 점수 그대로'],['🚀','연속 성공이 쌓일수록 <b>점점 빨라져요</b>']] },
+  { k:'watch', tag:'👀 시범', h:'규칙은 라운드마다 달라져요', ms:800,
+    d:'맞힐 때마다 <b>새 규칙</b>이 나와요. 처음엔 더하기뿐이지만 뒤로 갈수록 번갈아 더하기·거꾸로·곱하기·계단이 섞여요. 목표까지 <b>몇 칸 남았는지</b> 미리 세어 두세요.',
+    demos:[{c:'더하기 +4',v:[3,7,11,15,19]},{c:'번갈아 +3 · +1',v:[2,5,6,9,10]},{c:'거꾸로 −3',v:[20,17,14,11,8]},
+           {c:'✖️ 곱하기 ×2',v:[2,4,8,16,32]},{c:'📈 계단 +2 +3 +4…',v:[1,3,6,10,15]}] },
+  { k:'roll', tag:'👆 연습판 · 여기를 누르세요', h:'⚡ 롤링 — 감으로 STOP',
+    d:'가끔 숫자가 <b>1씩 빠르게</b> 뱅글뱅글 돌아요. 목표에 왔을 때 탭! 맞히면 <b>생명 +1</b>(최대 3개), 틀려도 <b>손해가 없는</b> 보너스 라운드예요. 실전에선 세 바퀴 안에 눌러야 해요.' },
+  { k:'choice', tag:'👆 연습판 · 버튼을 고르세요', h:'🔢 선택형 — 다음 숫자는?',
+    d:'숫자가 움직이지 않고 <b>수열만</b> 보여줄 때가 있어요. 규칙을 읽고 <b>? 자리에 올 숫자</b>를 고르세요. 제한시간은 약 '+(CHOICE_MS/1000)+'초(갈수록 짧아져요) — 틀리거나 시간이 지나면 실패예요.' },
+  { k:'tap', tag:'👆 연습판 · 목표마다 탭', h:'🔗 체인과 🌟 골든', ms:720, hold:760,
+    d:'목표가 <b>2~3개 줄지어</b> 나오면 체인! 하나 맞혀도 숫자는 멈추지 않으니 다음 목표에서 <b>또 탭</b>하세요. 뒤 목표일수록 점수가 크고 다 맞히면 보너스. 금색 배경 <b>🌟 골든 라운드</b>는 배수 +2예요.',
+    rounds:[{s:2,st:2,t:[8,12]},{s:1,st:4,t:[13,21]},{s:3,st:3,t:[12,18,24]}] },
+  { k:'info', h:'🃏 강화 카드 · 코인 · 랭크',
+    d:'<b>5연속마다</b> 강화 카드 3장 중 1장을 골라요. 점수는 <b>코인</b>이 되어 상점에서 부스터·테마를 사고, 누적되어 <b>랭크</b>를 올려요. <b>일일 챌린지</b>는 모두 같은 문제로 하루 '+DAILY_TRIES+'번!',
+    rows:[['🃏','<b>5연속마다</b> 강화 카드 3장 중 1장'],['💰','점수 → <b>코인</b> (한 판 최대 '+RUN_COIN_CAP+')'],
+          ['⚡','코인 → <b>부스터 · 테마</b> (상점)'],['👑','누적 점수 → <b>랭크 '+RANKS.length+'단계</b>'],
+          ['📅','<b>일일 챌린지</b> 하루 '+DAILY_TRIES+'번 · 일일 미션']] },
+];
+// tutMode: 'first' = 첫 실행(끝나면 곧바로 첫 판 시작) · 'all' = 홈의 '방법' 버튼(끝나면 홈으로)
+let tutIdx=0, tutMode='all', tutTimers=[], tutRun=null, tutEng=false, tutDone={}, tutPs=0, tutMult=1;
+function tutLater(ms,fn){ const id=setTimeout(()=>{ const i=tutTimers.indexOf(id); if(i>=0) tutTimers.splice(i,1); fn(); },ms); tutTimers.push(id); return id; }
+function tutHalt(){ tutTimers.forEach(clearTimeout); tutTimers=[]; tutRun=null; }
+function tutSeen(){ try{ return !!localStorage.getItem('num_seen_tut'); }catch(e){ return true; } }
+function renderTutBadge(){ const b=$('tutNew'); if(b) b.classList.toggle('hidden', tutSeen()); }
+// 읽는 동안은 무음 — 연습판을 한 번 누른 뒤(tutEng)부터 소리를 낸다
+function tsfx(n,g){ if(tutEng) sfx(n,g); }
+function tutFb(html,cls){ const e=$('tutFb'); e.innerHTML=html; e.className=cls||''; }
+function tutFlash(ok){ const s=$('tutStage'); s.classList.remove('flashOk','flashBad'); void s.offsetWidth; s.classList.add(ok?'flashOk':'flashBad'); }
+function tutNum(v,pop){ const c=$('tutCur'); setNum(c, v, [80,80,68,54]); if(pop){ c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
+function tutSeq(a){ $('tutSeq').textContent=a.slice(-4).join('  →  '); }
+function tutTarget(S){
+  setNum($('tutTgt'), S.tg[S.ti], [34,34,30,24]);
+  $('tutChain').innerHTML = S.tg.length>1 ? '🔗 '+S.tg.map((v,i)=>'<span class="'+(i<S.ti?'done':(i===S.ti?'now':'todo'))+'">'+v+'</span>').join('<span class="todo"> → </span>') : '';
+}
+function tutChipMult(){ $('tutChip').textContent='🔥 배수 ×'+tutMult+(tutPs?' · PERFECT '+tutPs+'연속':''); }
+function tutMarkDone(){ if(!tutDone[tutIdx]){ tutDone[tutIdx]=true; tutNextLook(); } }
+// '다음'은 언제나 눌린다. 다만 연습 걸음에서는 해보기 전엔 한 발 물러서 있고, 한 번 성공하면 다음으로 부른다.
+function tutNextLook(){
+  const k=TUT[tutIdx].k, practice=(k==='tap'||k==='roll'||k==='choice'), nx=$('tutNext');
+  nx.classList.toggle('soft', practice && !tutDone[tutIdx]);
+  nx.classList.toggle('pulse', practice && !!tutDone[tutIdx]);
+}
+function openTut(mode){
+  tutMode = mode==='first' ? 'first' : 'all'; tutIdx=0; tutDone={};
+  initDigits();                               // 첫 판 전이라도 숫자 아트를 미리 받아 둔다(못 받으면 글자로 나온다)
+  $('help').classList.add('hidden'); $('tut').classList.remove('hidden'); tutShow();
+}
+function closeTut(play){
+  tutHalt(); $('tut').classList.add('hidden');
+  try{ localStorage.setItem('num_seen_tut','1'); localStorage.setItem('num_seen_help','1'); }catch(e){}
+  renderTutBadge();
+  if(play) start();
+}
+function tutShow(){
+  tutHalt(); tutEng=false; tutPs=0; tutMult=1;
+  const T=TUT[tutIdx], basic=tutIdx<TUT_BASIC, a=basic?0:TUT_BASIC, b=basic?TUT_BASIC:TUT.length;
+  $('tutPart').innerHTML='<b>'+(basic?'기본편':'심화편')+'</b> · '+(tutIdx-a+1)+' / '+(b-a);
+  let bar=''; for(let i=a;i<b;i++) bar+='<i class="'+(i<tutIdx?'done':(i===tutIdx?'on':''))+'"></i>';
+  $('tutBar').innerHTML=bar;
+  $('tutH').innerHTML=T.h; $('tutD').innerHTML=T.d; $('tutTag').textContent=T.tag||'';
+  const st=$('tutStage'), c=$('tutCur');
+  st.dataset.k=T.k; st.classList.toggle('roll', T.k==='roll'); st.classList.remove('flashOk','flashBad');
+  c.classList.remove('on','ok','bad','pop'); c.classList.toggle('roll', T.k==='roll');
+  $('tutChip').textContent=''; $('tutChain').innerHTML=''; $('tutSeq').textContent=''; tutFb('','');
+  if(T.k==='info') $('tutInfo').innerHTML=T.rows.map(r=>'<div class="trow"><span class="ti">'+r[0]+'</span><span>'+r[1]+'</span></div>').join('');
+  // 첫 실행의 기본편 마지막 걸음 = 갈림길(바로 시작 / 더 배우기)
+  const last=tutIdx===TUT.length-1, fork=(tutMode==='first' && tutIdx===TUT_BASIC-1);
+  $('tutPrev').style.display = tutIdx>0 ? '' : 'none';
+  $('tutAlt').style.display = fork ? '' : 'none';
+  $('tutBtns').classList.toggle('three', fork);
+  $('tutNext').textContent = fork ? '🎮 바로 시작' : (last ? (tutMode==='first'?'🎮 시작하기':'닫기') : '다음 →');
+  tutNextLook();
+  $('tut').scrollTop=0;
+  if(T.k==='watch') tutWatch(T); else if(T.k==='tap') tutTapRun(T); else if(T.k==='roll') tutRollRun(); else if(T.k==='choice') tutChoiceRun();
+}
+// 👀 시범 — 숫자가 규칙대로 흘러가는 걸 보여주기만 한다
+function tutWatch(T){
+  let di=0;
+  const play=()=>{ const D=T.demos[di++%T.demos.length], seq=[]; let i=0;
+    $('tutChip').textContent = T.quiz ? '규칙 · ?' : '규칙 · '+D.c; tutFb('','');
+    const step=()=>{ seq.push(D.v[i]); tutNum(D.v[i], i>0); tutSeq(seq); i++;
+      if(i<D.v.length){ tutLater(T.ms, step); return; }
+      if(T.quiz){ $('tutChip').textContent='규칙 · '+D.c; tutFb('<b>'+D.c+'</b> 바뀌었어요','ok'); }   // 스스로 읽어 본 뒤에 답을 준다
+      tutLater(T.ms+(T.quiz?1500:800), play); };
+    step(); };
+  play();
+}
+// 👆 탭 연습 — 목표에서 멈추기(체인이면 목표 여러 개, timing 이면 반응 속도·배수까지)
+function tutTapRun(T){
+  let ri=0;
+  const round=()=>{ const R=T.rounds[ri++%T.rounds.length];
+    const S=tutRun={k:'tap', T:T, cur:R.s, st:R.st, tg:R.t, ti:0, seq:[R.s], onAt:0, live:true, next:round, tm:0};
+    $('tutCur').classList.remove('on','ok','bad'); tutNum(S.cur,false); tutSeq(S.seq); tutTarget(S);
+    if(T.timing) tutChipMult();
+    tutFb(R.t.length>1 ? '<b>'+R.t[0]+'</b>에서 탭 — 그다음 목표에서 또 탭!' : '<b>'+R.t[0]+'</b>에서 멈추세요 — 연습판을 탭!', '');
+    S.tm=tutLater(T.ms, tutTapTick); };
+  round();
+}
+function tutTapTick(){
+  const S=tutRun; if(!S || S.k!=='tap' || !S.live) return;
+  const T=S.T, tg=S.tg[S.ti], c=$('tutCur');
+  S.cur+=S.st; S.seq.push(S.cur);
+  if(S.cur>tg){   // 아무도 안 눌렀다 = 읽는 중일 수 있다 → 실패로 치지 않고 조용히 다시 보여준다
+    S.live=false; tutNum(S.cur,true); tutSeq(S.seq); c.classList.remove('on'); c.classList.add('bad');
+    tutFb('목표 <b>'+tg+'</b> 지나감 — 다시 갑니다','');
+    if(T.timing){ tutPs=0; tutMult=1; tutChipMult(); }
+    tutLater(1100, S.next); return; }
+  const on=(S.cur===tg); tutNum(S.cur,true); tutSeq(S.seq); c.classList.toggle('on', on);
+  if(on){ S.onAt=now(); if(T.hint) tutFb('👆 지금!','go'); }
+  else if(T.hint && S.cur+S.st===tg) tutFb('다음이 목표예요 — 준비!','go');
+  tsfx('number_tick');
+  S.tm=tutLater(on?T.hold:T.ms, tutTapTick);
+}
+function tutTap(){
+  const S=tutRun; if(!S || !S.live) return;
+  if(S.k==='roll'){ tutRollTap(S); return; }
+  if(S.k!=='tap') return;
+  const T=S.T, tg=S.tg[S.ti], c=$('tutCur'); tsfx('stop_tap');
+  if(S.cur!==tg){   // 다른 숫자에서 멈춤 — 실전이면 생명이 깎이는 자리
+    S.live=false; clearTimeout(S.tm); c.classList.remove('on'); c.classList.add('bad'); tutFlash(false); tsfx('miss',0.6); vib(40);
+    tutFb('<b>'+S.cur+'</b>에서 눌렀어요 · 목표는 <b>'+tg+'</b> — 다시!','bad');
+    if(T.timing){ tutPs=0; tutMult=1; tutChipMult(); }
+    tutLater(1400, S.next); return; }
+  const dt=now()-S.onAt, perfect=dt<TUT_PERFECT_MS;
+  c.classList.remove('on'); c.classList.add('ok'); tutFlash(true); vib(18);
+  if(S.ti<S.tg.length-1){   // 🔗 체인 — 실전처럼 숫자는 멈추지 않고 다음 목표로 이어진다
+    S.ti++; tutTarget(S); tsfx('chain_step');
+    tutFb('🔗 '+S.ti+' / '+S.tg.length+' 성공 — 멈추지 않아요, 다음은 <b>'+S.tg[S.ti]+'</b>!','ok');
+    clearTimeout(S.tm); tutLater(220, ()=>c.classList.remove('ok')); S.tm=tutLater(T.ms, tutTapTick); return; }
+  S.live=false; clearTimeout(S.tm); tutMarkDone();
+  if(S.tg.length>1){ tsfx('chain_complete'); tutFb('🔗 체인 완성! 실전에선 보너스 점수가 붙어요','ok');
+    $('tutChain').querySelectorAll('.now').forEach(e=>{ e.className='done'; }); }
+  else if(T.timing){
+    const sec=(dt/1000).toFixed(2)+'초';
+    if(perfect){ tutPs++; if(tutPs%MULT_STEP===0) tutMult=Math.min(5,tutMult+1); tsfx('hit_perfect');
+      const tail = tutMult>=5 ? ' 배수 ×5 · 최대!' : (tutPs%MULT_STEP ? ' 한 번 더 하면 배수 +1' : ' 배수 ×'+tutMult+'!');
+      tutFb('⚡ '+sec+' — <b style="color:#ffe14d">PERFECT!</b>'+tail,'ok'); }
+    else { tutPs=0; tutMult=1; tsfx('hit_good'); tutFb(sec+' — GOOD · '+(TUT_PERFECT_MS/1000)+'초 안이면 PERFECT','ok'); }
+    tutChipMult(); }
+  else { tsfx('hit_good'); tutFb(pick(['✅ 정확해요!','✅ 바로 그거예요!','✅ 좋아요 — 한 번 더?']),'ok'); }
+  tutLater(1500, S.next);
+}
+// ⚡ 롤링 연습 — 실전과 같은 간격(ROLL_MS)으로 목표 앞뒤 12칸을 돈다. 연습판엔 시간 제한이 없다(읽는 동안 실패가 쌓이지 않게)
+function tutRollRun(){
+  const round=()=>{ const tg=10+Math.floor(Math.random()*30), c=$('tutCur');
+    const S=tutRun={k:'roll', tg:[tg], ti:0, lo:tg-6, hi:tg+5, cur:tg-6, live:true, next:round, tm:0};
+    c.classList.remove('on','ok','bad'); tutTarget(S); tutNum(S.cur,false); $('tutSeq').textContent='';
+    tutFb('⚡ 감으로 멈춰! <b>'+tg+'</b>에서 탭','go');
+    const step=()=>{ if(!S.live) return; S.cur++; if(S.cur>S.hi) S.cur=S.lo;
+      tutNum(S.cur,false); c.classList.toggle('on', S.cur===tg); tsfx('rolling_tick'); S.tm=tutLater(ROLL_MS, step); };
+    S.tm=tutLater(ROLL_MS, step); };
+  round();
+}
+function tutRollTap(S){
+  const c=$('tutCur'), tg=S.tg[0]; S.live=false; clearTimeout(S.tm); tsfx('stop_tap'); c.classList.remove('on');
+  if(S.cur===tg){ c.classList.add('ok'); tutFlash(true); tsfx('rolling_success'); vib([20,40,20]); tutMarkDone();
+    tutFb('💛 성공! 실전에선 <b>생명 +1</b>','ok'); }
+  else { c.classList.add('bad'); tsfx('rolling_miss'); vib(25);
+    tutFb('아깝다! <b>'+S.cur+'</b>에서 멈춤 — 롤링은 틀려도 손해가 없어요',''); }
+  tutLater(1500, S.next);
+}
+// 🔢 선택형 연습 — 수열 다음 숫자 고르기. 시간 초과는 조용히 정답만 보여주고 새 문제로
+function tutChoiceRun(){
+  const R=n=>Math.floor(Math.random()*n);
+  const round=()=>{ const st=2+R(4), s0=1+R(8), terms=[s0,s0+st,s0+2*st], ok=s0+3*st, opts=[ok];
+    for(const d of [st>2?-1:1, 2, -st, st]){ const v=ok+d; if(opts.length<3 && v>0 && opts.indexOf(v)<0) opts.push(v); }
+    opts.sort(()=>Math.random()-0.5);
+    const S=tutRun={k:'choice', live:true, ans:opts.indexOf(ok), ok:ok, st:st, next:round, tm:0};
+    $('tutCseq').textContent=terms.join(' → ')+' → ?';
+    const box=$('tutCbtns'); box.innerHTML='';
+    opts.forEach((v,i)=>{ const b=document.createElement('button'); b.className='cbtn'; b.textContent=v; b.onclick=()=>tutPick(i,b); box.appendChild(b); });
+    const f=$('tutCfill'); f.style.transition='none'; f.style.width='100%'; void f.offsetWidth; f.style.transition='width '+CHOICE_MS+'ms linear'; f.style.width='0%';
+    tutFb('규칙을 읽고 <b>?</b> 자리에 올 숫자를 고르세요','');
+    S.tm=tutLater(CHOICE_MS, ()=>{ if(!S.live) return; S.live=false; const b=box.children[S.ans]; if(b) b.classList.add('ok');
+      tutFb('⏰ 시간 초과 — 정답은 <b>'+ok+'</b> (+'+st+'씩)',''); tutLater(1700, round); }); };
+  round();
+}
+function tutPick(i,btn){
+  const S=tutRun; if(!S || S.k!=='choice' || !S.live) return; S.live=false; clearTimeout(S.tm); tutEng=true;
+  const f=$('tutCfill'), w=getComputedStyle(f).width; f.style.transition='none'; f.style.width=w;
+  if(i===S.ans){ btn.classList.add('ok'); tutFlash(true); tsfx('hit_good'); vib(18); tutMarkDone();
+    tutFb('✅ 정답! <b>+'+S.st+'씩</b> 커지는 규칙이었어요','ok'); }
+  else { btn.classList.add('bad'); const b=$('tutCbtns').children[S.ans]; if(b) b.classList.add('ok'); tutFlash(false); tsfx('miss',0.6); vib(40);
+    tutFb('정답은 <b>'+S.ok+'</b> — +'+S.st+'씩 커져요. 다시!','bad'); }
+  tutLater(1700, S.next);
+}
+$('tutStage').addEventListener('pointerdown', e=>{ if(e.target.closest('.cbtn')) return; tutEng=true; tutTap(); });
+$('tutPrev').onclick=()=>{ if(tutIdx>0){ tutIdx--; tutShow(); } };
+$('tutAlt').onclick=()=>{ if(tutIdx<TUT.length-1){ tutIdx++; tutShow(); } };
+$('tutNext').onclick=()=>{
+  const last=tutIdx===TUT.length-1, fork=(tutMode==='first' && tutIdx===TUT_BASIC-1);
+  if(fork || last) closeTut(tutMode==='first'); else { tutIdx++; tutShow(); } };
+$('tutSkip').onclick=()=>closeTut(false);
+$('tutSum').onclick=()=>{ closeTut(false); openHelp(); };
+$('helpTut').onclick=()=>openTut('all');
+$('helpBtn').onclick=()=>openTut('all');
 document.querySelectorAll('#shopTabs .stab').forEach(b=>b.onclick=()=>{ shopTab=b.dataset.tab; renderShop(); if(!sfx('ui_tap')) tone(640,0.05,'square',0.06); });
 $('retryBtn').onclick=()=>retryGame();
 $('reviveBtn').onclick=()=>revive();
@@ -1572,6 +1913,9 @@ $('shopClose').onclick=()=>closeShop();
 $('shopX').onclick=()=>closeShop();
 $('best2').textContent=best;
 renderRankCard(); renderDaily(); renderBoostRow(); renderDailyBadge(); document.body.classList.add('menu');
-try{ if(!localStorage.getItem('num_seen_help')) openHelp(false); }catch(e){}
+// 첫 실행이면 튜토리얼부터. 예전 도움말(num_seen_help)을 이미 본 사람에게는 강제로 띄우지 않고
+// '방법' 버튼에 NEW 만 달아 둔다 — 익숙한 사람의 첫 화면을 막지 않으려고.
+try{ if(!localStorage.getItem('num_seen_help') && !tutSeen()) openTut('first'); }catch(e){}
+renderTutBadge();
 </script>
 </body></html>
