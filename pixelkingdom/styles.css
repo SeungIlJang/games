@@ -111,7 +111,7 @@ canvas.ic, canvas.glyph { display: block; flex: none; }
 .wavebtn.go { background: #2f8f4e; border-color: #56c271; animation: ring 1.2s infinite; }
 .wavebtn.early { background: #7a5c10; border-color: var(--gold); }
 .wavebtn:disabled { opacity: .6; }
-.field { display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; background: #0a0d12; }
+.field { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; background: #0a0d12; }
 .field > canvas, .field > #overlay { grid-area: 1 / 1; }
 #cv { display: block; touch-action: none; cursor: pointer; }
 #overlay { position: relative; pointer-events: none; overflow: hidden; }
@@ -142,7 +142,7 @@ canvas.ic, canvas.glyph { display: block; flex: none; }
 .pausedtag { position: absolute; right: 10px; top: 10px; display: none; padding: 4px 12px; border-radius: 8px; background: rgba(0, 0, 0, .66); border: 1px solid var(--line2); font-weight: 800; letter-spacing: .1em; }
 .pausedtag.on { display: block; }
 
-.popup { position: absolute; left: 0; top: 0; display: none; width: 258px; padding: 10px; border-radius: 14px; background: rgba(22, 29, 40, .97); border: 1px solid var(--line2); box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
+.popup { position: absolute; z-index: 20; left: 0; top: 0; display: none; width: 258px; padding: 10px; border-radius: 14px; background: rgba(22, 29, 40, .97); border: 1px solid var(--line2); box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
 .popup.on { display: block; animation: popin .12s; }
 .pp-title { font-size: 12px; font-weight: 800; color: var(--dim); margin: 0 0 6px 2px; }
 .pp-head + .pp-stat + .pp-title, .pp-stat + .pp-title { margin-top: 8px; }
@@ -169,7 +169,6 @@ canvas.ic, canvas.glyph { display: block; flex: none; }
 .pp-act { flex: 1; padding: 8px 6px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; font-size: 13px; }
 .pp-act.sell { color: #ffb4a8; }
 .pp-act.confirm { background: #7a2a2a; border-color: var(--red); color: #fff; }
-#overlay.small .popup { width: 226px; padding: 8px; }
 #overlay.small .banner b { font-size: 17px; }
 #overlay.small .tip { font-size: 12.5px; }
 #overlay.small .toasts { top: 44px; }
@@ -177,9 +176,11 @@ canvas.ic, canvas.glyph { display: block; flex: none; }
 #overlay.small .toast-txt { font-size: 11px; }
 #overlay.small .toast-txt b { font-size: 12.5px; }
 #overlay.small .toast-txt small { display: none; }
-/* 작은 화면에서는 건설·강화 창을 탑 옆이 아니라 화면 아래에 붙인다(전장을 가리지 않게) */
-#overlay.small .popup { position: fixed; left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; max-height: 62vh; overflow: auto; z-index: 20; }
-#overlay.small .pp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* 작은 화면에서는 건설·강화 창을 탑 옆이 아니라 전장 칸의 아래쪽에 붙인다.
+   칸 밖으로는 나가지 않는다 — 아래 막대(가로 폰은 오른쪽 기둥)의 증원군·기술 버튼을 가리면 누를 수 없다. */
+.popup.dock { left: 6px; right: 6px; top: auto; bottom: 6px; width: auto; padding: 8px; max-height: calc(100% - 12px); overflow: auto; }
+.popup.dock.at-top { top: 6px; bottom: auto; }
+.popup.dock .pp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 .bar { display: flex; gap: 10px; align-items: stretch; padding: 8px 10px; min-height: 76px; background: linear-gradient(#161d28, #121821); border-top: 1px solid var(--line); }
 .hero-card { display: flex; gap: 10px; align-items: center; padding-right: 10px; border-right: 1px solid var(--line); }
@@ -445,8 +446,23 @@ button.en-chip:hover { border-color: #fff; }
   .abtn { width: auto; flex: 1; height: 52px; }
   .preview { flex-direction: column; align-items: stretch; flex: none; flex-basis: auto; }
   .pv-row { flex-wrap: wrap; overflow: visible; }
-  #overlay.small .popup { left: auto !important; right: 6px; bottom: 6px; width: 200px; max-height: calc(100vh - 56px); }
-  #overlay.small .pp-grid { grid-template-columns: 1fr 1fr; }
+  /* 가로 폰: 창을 전장 칸의 구석(고른 탑의 반대쪽)에 붙인다. 내용이 길어 칸 높이를 넘으면(.wide — 특화 선택 등)
+     낮고 넓게 편다: 윗줄에 탑 정보와 판매, 아랫줄에 고를 것을 나란히. 스크롤 없이 단추가 다 보여야 한다. */
+  .popup.dock { left: auto; width: 200px; }
+  .popup.dock.at-left { left: 6px; right: auto; }
+  .popup.dock .pp-grid { grid-template-columns: 1fr 1fr; }
+  .popup.dock .pp-act { padding: 8px 2px; letter-spacing: -.4px; white-space: nowrap; }
+  .popup.dock.wide .pp-act { padding: 8px 10px; }
+  .popup.dock.wide { width: min(calc(100% - 12px), 560px); }
+  .popup.dock.wide .pp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .popup.dock.wide.tw.on { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .popup.dock.wide.tw > * { margin: 0; }
+  .popup.dock.wide.tw > .pp-head { flex: none; }
+  .popup.dock.wide.tw > .pp-stat { flex: 1 1 80px; min-width: 0; }
+  .popup.dock.wide.tw > .pp-row { order: 1; flex: none; white-space: nowrap; }
+  .popup.dock.wide.tw > .pp-title { order: 2; flex: 0 0 100%; }
+  .popup.dock.wide.tw > .pp-wide.spec { order: 3; flex: 1 1 0; min-width: 0; width: auto; align-self: stretch; }
+  .popup.dock.wide.tw > .pp-wide.up, .popup.dock.wide.tw > .pp-note { order: 3; flex: 1 1 100%; }
   .title-sky, .title-crest { display: none; }
   .title-box { margin-bottom: 60px; padding: 8px; }
   .title-name { margin-top: 0; font-size: 38px; }

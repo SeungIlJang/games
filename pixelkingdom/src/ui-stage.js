@@ -408,11 +408,24 @@
     const p = dom.popup;
     p.innerHTML = ''; dom.sellBtn = null; ui.rangePreview = null;
     if (s.kind === 'spot') buildMenu(p, s.ref); else towerMenu(p, s.ref);
+    p.classList.toggle('tw', s.kind !== 'spot');
     p.classList.add('on');
     placePopup(s.ref.x, s.ref.y);
   }
+  // 창은 전장 칸(field) 안에 놓인다. 좌표는 그 안의 캔버스(overlay) 기준이라 캔버스가 놓인 자리만큼 더한다.
   function placePopup(ax, ay) {
-    const p = dom.popup, sc = R.cssScale(), W = dom.overlay.clientWidth, H = dom.overlay.clientHeight;
+    const p = dom.popup, o = dom.overlay, sc = R.cssScale(), W = o.clientWidth, H = o.clientHeight;
+    if (p.classList.contains('dock')) {            // 작은 화면: 칸 가장자리에 붙는다(자리와 모양은 styles.css)
+      p.style.left = p.style.top = '';
+      p.classList.remove('wide', 'at-top');
+      p.classList.toggle('at-left', ax * sc > W / 2);                       // 가로 폰: 고른 탑의 반대쪽 구석
+      if (p.scrollHeight > p.clientHeight + 1) p.classList.add('wide');     // 가로 폰: 길어서 스크롤이 생기면 넓게 편다
+      // 아래에 두면 고른 탑이 가려지고 위에 두면 안 가려질 때만 위로 올린다
+      const q = o.getBoundingClientRect(), x = q.left + ax * sc, y = q.top + ay * sc, m = 26;
+      const covers = () => { const r = p.getBoundingClientRect(); return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m; };
+      if (covers()) { p.classList.add('at-top'); if (covers()) p.classList.remove('at-top'); }
+      return;
+    }
     const w = p.offsetWidth, h = p.offsetHeight, cx = ax * sc, cy = ay * sc, m = 4;
     const fitX = (x) => PK.clamp(x, m, Math.max(m, W - w - m)), fitY = (y) => PK.clamp(y, m, Math.max(m, H - h - m));
     let left, top;
@@ -421,7 +434,7 @@
     else if (cx + 30 * sc + w <= W - m) { left = cx + 30 * sc; top = fitY(cy - h / 2); }        // 오른쪽
     else if (cx - 30 * sc - w >= m) { left = cx - 30 * sc - w; top = fitY(cy - h / 2); }        // 왼쪽
     else { left = fitX(cx - w / 2); top = fitY(cy + 28 * sc); }
-    p.style.left = Math.round(left) + 'px'; p.style.top = Math.round(top) + 'px';
+    p.style.left = Math.round(o.offsetLeft + left) + 'px'; p.style.top = Math.round(o.offsetTop + top) + 'px';
   }
   function buildMenu(p, spot) {
     p.appendChild(el('div', { class: 'pp-title', text: '탑 건설' }));
@@ -608,6 +621,7 @@
     R.resize(w, h);
     dom.overlay.style.width = w + 'px'; dom.overlay.style.height = h + 'px';
     dom.overlay.classList.toggle('small', w < 620);
+    dom.popup.classList.toggle('dock', w < 620);
     if (game && ui.sel && dom.popup.classList.contains('on')) placePopup(ui.sel.ref.x, ui.sel.ref.y);
   }
 
