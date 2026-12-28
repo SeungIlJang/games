@@ -318,8 +318,10 @@ button.en-chip:hover { border-color: #fff; }
 .news li { padding: 8px 10px; border-radius: 10px; background: var(--deep); border: 1px solid var(--line); font-size: 13.5px; line-height: 1.45; }
 .news em { font-style: normal; font-weight: 800; color: var(--gold); margin-right: 8px; }
 
-.upg-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.upg-top .dim { flex: 1; min-width: 180px; }
+/* 고른 항목과 구매 단추: 목록을 내려도 창 맨 위에 붙어 있다(top 은 .modal-body 의 위 여백 6px 만큼 올린다) */
+.upg-pin { position: sticky; top: -6px; z-index: 2; margin: -6px -18px 10px; padding: 6px 18px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.upg-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.upg-foot .dim { flex: 1; min-width: 180px; }
 .upg-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 8px; align-items: center; margin-bottom: 8px; }
 .upg-name { display: flex; flex-direction: column; padding-left: 9px; border-left: 4px solid var(--c); }
 .upg-name small { color: var(--dim); }
@@ -332,8 +334,10 @@ button.en-chip:hover { border-color: #fff; }
 .upg-node.sel { box-shadow: 0 0 0 2px #fff; }
 .upg-node .cost { display: inline-flex; gap: 3px; align-items: center; font-weight: 800; color: var(--gold); }
 .own-mark { font-size: 11px; font-weight: 800; color: var(--c); }
-.upg-det { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--deep); border: 1px solid var(--c); }
-.upg-det p { margin: 4px 0 0; font-size: 13.5px; color: #c8d2de; }
+.upg-det { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; background: var(--deep); border: 1px solid var(--c); }
+.upg-what { flex: 1; min-width: 150px; }
+.upg-det p { margin: 2px 0 0; font-size: 13.5px; color: #c8d2de; }
+.upg-det .btn { flex: none; }
 
 .heroes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .hero-list { display: flex; flex-direction: column; gap: 6px; }
@@ -412,6 +416,7 @@ button.en-chip:hover { border-color: #fff; }
   .upg-row { grid-template-columns: minmax(0, 1fr); }
   .upg-name { flex-direction: row; gap: 8px; align-items: baseline; }
   .upg-node { font-size: 11px; }
+  .upg-pin { margin: -6px -12px 8px; padding: 6px 12px 8px; }
   .maphead h1 { font-size: 16px; }
   .modal-body { padding: 6px 12px 12px; }
   .sv-page { grid-template-columns: minmax(0, 1fr); gap: 8px; min-height: 0; }
@@ -452,4 +457,8 @@ button.en-chip:hover { border-color: #fff; }
   .sv-dots { margin-top: 4px; }
   .story-modal .modal-head { padding-top: 8px; padding-bottom: 4px; }
   .story-modal .modal-foot { padding-top: 7px; padding-bottom: 9px; }
+  .upg-pin { margin-bottom: 6px; padding-bottom: 6px; }
+  .upg-det { padding: 5px 10px; }
+  .upg-row { margin-bottom: 6px; }
+  .upg-node { min-height: 44px; padding: 4px 3px; }
 }

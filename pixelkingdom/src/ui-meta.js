@@ -253,10 +253,19 @@
       const free = Save.freeStars();
       if (!sel) sel = pickDefault();
       body.innerHTML = '';
-      body.appendChild(el('div', { class: 'upg-top' },
+      // 고른 항목과 구매 단추는 맨 위에 붙박아 둔다 — 낮은 화면(가로 폰)에서도 목록을 내리지 않고 살 수 있다
+      const SL = PK.UPGRADES[sel.line], sit = SL.items[sel.i], slv = lvOf(sel.line);
+      const det = el('div', { class: 'upg-det', style: '--c:' + SL.color },
         el('span', { class: 'chip chip-star' }, el('i', { class: 'star on' }), el('b', { text: free }), el('span', { text: ' 남은 별' })),
-        el('span', { class: 'dim', text: '스테이지에서 얻은 별로 삽니다. 언제든 되돌려 다시 찍을 수 있습니다.' }),
-        Save.spentStars() > 0 ? U.btn('전부 되돌리기', 'ghost sm', () => { Save.data.upg = {}; Save.save(); sel = null; draw(); }) : null));
+        el('div', { class: 'upg-what' }, el('b', { text: SL.name + ' · ' + sit.name }), el('p', { text: sit.desc })));
+      if (sel.i < slv) det.appendChild(el('span', { class: 'dim', text: '보유 중' }));
+      else if (sel.i > slv) det.appendChild(el('span', { class: 'dim', text: '앞 단계를 먼저 사야 합니다' }));
+      else {
+        const b = U.btn('구매  ★' + sit.cost, 'primary', () => { Save.data.upg[sel.line] = slv + 1; Save.save(); A.play('upgrade'); sel = SL.items[slv + 1] ? { line: sel.line, i: slv + 1 } : null; draw(); });
+        if (sit.cost > free) { b.disabled = true; b.textContent = '별이 부족합니다 (★' + sit.cost + ')'; }
+        det.appendChild(b);
+      }
+      body.appendChild(el('div', { class: 'upg-pin' }, det));
       for (const line of PK.UPGRADE_ORDER) {
         const L = PK.UPGRADES[line], lv = lvOf(line);
         const row = el('div', { class: 'upg-row', style: '--c:' + L.color }, el('div', { class: 'upg-name' }, el('i', { class: 'swatch' }), el('b', { text: L.name }), el('small', { text: lv + ' / ' + L.items.length })));
@@ -271,16 +280,9 @@
         row.appendChild(nodes);
         body.appendChild(row);
       }
-      const L = PK.UPGRADES[sel.line], it = L.items[sel.i], lv = lvOf(sel.line);
-      const det = el('div', { class: 'upg-det', style: '--c:' + L.color }, el('div', null, el('b', { text: L.name + ' · ' + it.name }), el('p', { text: it.desc })));
-      if (sel.i < lv) det.appendChild(el('span', { class: 'dim', text: '보유 중' }));
-      else if (sel.i > lv) det.appendChild(el('span', { class: 'dim', text: '앞 단계를 먼저 사야 합니다' }));
-      else {
-        const b = U.btn('구매  ★' + it.cost, 'primary', () => { Save.data.upg[sel.line] = lv + 1; Save.save(); A.play('upgrade'); sel = PK.UPGRADES[sel.line].items[lv + 1] ? { line: sel.line, i: lv + 1 } : null; draw(); });
-        if (it.cost > free) { b.disabled = true; b.textContent = '별이 부족합니다 (★' + it.cost + ')'; }
-        det.appendChild(b);
-      }
-      body.appendChild(det);
+      body.appendChild(el('div', { class: 'upg-foot' },
+        el('span', { class: 'dim', text: '스테이지에서 얻은 별로 삽니다. 언제든 되돌려 다시 찍을 수 있습니다.' }),
+        Save.spentStars() > 0 ? U.btn('전부 되돌리기', 'ghost sm', () => { Save.data.upg = {}; Save.save(); sel = null; draw(); }) : null));
     }
     draw();
     return m;
