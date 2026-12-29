@@ -7,7 +7,7 @@
  *   이 파일은 틀이다. tools/build-dist.js 가 배포본을 만들 때 아래 두 값을 채운다.
  *   개발 서버(http://localhost)에서는 등록하지 않는다(src/main.js).
  */
-const BUILD = "35ff61f145";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
+const BUILD = "d609651a6d";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
 const ASSETS = [
   "./",
   "./index.html",
@@ -17,12 +17,12 @@ const ASSETS = [
   "./src/util.js?v=2922d871b2",
   "./src/data-enemies.js?v=c0f5bb1b01",
   "./src/data-towers.js?v=3b195be2b8",
-  "./src/data-meta.js?v=7edf395950",
+  "./src/data-meta.js?v=c8afe3c0e6",
   "./src/data-stages.js?v=f4bdcfbc22",
   "./src/data-story.js?v=83a9651d66",
-  "./src/data-tuning.js?v=b7498346c9",
+  "./src/data-tuning.js?v=23d22b136b",
   "./src/waves.js?v=b1037579e8",
-  "./src/engine.js?v=eea0e100b1",
+  "./src/engine.js?v=f4ec3ec79b",
   "./src/audio.js?v=a89cb2fc0e",
   "./src/save.js?v=46b2ce1aac",
   "./src/art.js?v=3d8afe51aa",

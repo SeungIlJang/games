@@ -42,7 +42,8 @@
     return u ? u.note : null;
   };
 
-  /* ── 별 업그레이드: 5계열 × 5단계 (비용 1·1·2·2·3 = 계열당 9★, 전체 45★) ── */
+  /* ── 별 업그레이드: 6계열 × 5단계 (비용 1·1·2·2·3 = 계열당 9★, 전체 54★) ──
+   *   증원군은 2명으로 시작한다. 수는 「증원군 강화」에서만 늘고(4명까지), 그 뒤 단계는 능력을 올린다. */
   PK.UPGRADES = {
     arrow: { name: '궁수 훈련', color: '#4aa3ff', items: [
       { cost: 1, name: '매의 눈', desc: '궁수 계열 사거리 +8%', fx: [['arrow.range', 'mul', 1.08]] },
@@ -75,12 +76,20 @@
     royal: { name: '문무왕의 지원', color: '#f4c430', items: [
       { cost: 1, name: '전쟁 자금', desc: '시작 골드 +40', fx: [['startGold', 'add', 40]] },
       { cost: 1, name: '거센 불벼락', desc: '불벼락 피해 +25%', fx: [['meteor.dmg', 'mul', 1.25]] },
-      { cost: 2, name: '정예 증원군', desc: '증원군 체력·피해 +50%', fx: [['reinf.power', 'mul', 1.5]] },
+      { cost: 2, name: '왕의 격려', desc: '영웅 능력 +10%', fx: [['hero.power', 'mul', 1.1]] },
       { cost: 2, name: '빠른 독경', desc: '주문 재사용 시간 -15%', fx: [['spellCd', 'mul', 0.85]] },
-      { cost: 3, name: '호국의 뜻', desc: '불벼락 피해 +25%, 증원군 +1명, 영웅 능력 +15%', fx: [['meteor.dmg', 'mul', 1.25], ['reinf.count', 'add', 1], ['hero.power', 'mul', 1.15]] },
+      { cost: 3, name: '호국의 뜻', desc: '불벼락 피해 +25%, 영웅 능력 +15%', fx: [['meteor.dmg', 'mul', 1.25], ['hero.power', 'mul', 1.15]] },
+    ] },
+    // 앞의 두 단계는 수를, 뒤의 세 단계는 능력을 올린다. 다 사면 한 명의 능력은 체력·피해 ×1.5
+    reinf: { name: '증원군 강화', color: '#6fd3c0', items: [
+      { cost: 1, name: '낭도 셋', desc: '증원군 +1명 (모두 3명)', fx: [['reinf.count', 'add', 1]] },
+      { cost: 1, name: '낭도 넷', desc: '증원군 +1명 (모두 4명)', fx: [['reinf.count', 'add', 1]] },
+      { cost: 2, name: '단련된 몸', desc: '증원군 체력 +25%', fx: [['reinf.hp', 'mul', 1.25]] },
+      { cost: 2, name: '벼린 창날', desc: '증원군 피해 +25%', fx: [['reinf.dmg', 'mul', 1.25]] },
+      { cost: 3, name: '정예 증원군', desc: '증원군 체력·피해 +20%', fx: [['reinf.power', 'mul', 1.2]] },
     ] },
   };
-  PK.UPGRADE_ORDER = ['arrow', 'mage', 'bomb', 'barracks', 'royal'];
+  PK.UPGRADE_ORDER = ['arrow', 'mage', 'bomb', 'barracks', 'royal', 'reinf'];
 
   PK.baseMods = function () {
     return {
@@ -88,7 +97,7 @@
       mage: { dmg: 1, range: 1, cost: 1, cd: 1, pierce: 0 },
       bomb: { dmg: 1, range: 1, cost: 1, cd: 1, splash: 1 },
       barracks: { hp: 1, dmg: 1, cost: 1, respawn: 1, armor: 0 },
-      meteor: { dmg: 1 }, reinf: { power: 1, count: 0 }, hero: { power: 1 },
+      meteor: { dmg: 1 }, reinf: { power: 1, hp: 1, dmg: 1, count: 0 }, hero: { power: 1 },
       spellCd: 1, startGold: 0,
     };
   };

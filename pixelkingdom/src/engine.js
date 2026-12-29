@@ -6,6 +6,7 @@
   const PK = (window.PK = window.PK || {});
   const dist = PK.dist, clamp = PK.clamp;
   const SLOT = [[-13, -7], [13, -7], [0, 11], [-14, 12], [14, 12]];
+  const SLOT4 = [[0, -13], [-17, 0], [17, 0], [0, 13]]; // 증원군 넷이 설 자리(마름모 — 두 줄로 세우면 뒷줄이 가려진다)
 
   /* ── 적 ─────────────────────────────────────────────────── */
   class Enemy {
@@ -345,11 +346,12 @@
         this.ev('meteorCast', { x, y, r: D.radius });
       } else if (id === 'reinf') {
         const n = this.nearestPath(x, y);
-        const count = D.count + this.mods.reinf.count, pw = this.mods.reinf.power * this.spellScale;
+        const R = this.mods.reinf, count = D.count + R.count, hpw = R.power * R.hp * this.spellScale, dpw = R.power * R.dmg * this.spellScale;
+        const slots = count === 4 ? SLOT4 : SLOT;
         for (let i = 0; i < count; i++) {
-          const o = SLOT[i % SLOT.length];
-          const u = this.makeUnit({ kind: 'reinf', x: n.x + o[0], y: n.y + o[1], rx: n.x + o[0], ry: n.y + o[1], r: 8, hp: Math.round(D.hp * pw),
-            armor: D.armor, dmg: [D.dmg[0] * pw, D.dmg[1] * pw], cd: 1, speed: 80, aggro: 66, color: '#9fd0ff', expire: this.time + D.dur });
+          const o = slots[i % slots.length];
+          const u = this.makeUnit({ kind: 'reinf', x: n.x + o[0], y: n.y + o[1], rx: n.x + o[0], ry: n.y + o[1], r: 8, hp: Math.round(D.hp * hpw),
+            armor: D.armor, dmg: [D.dmg[0] * dpw, D.dmg[1] * dpw], cd: 1, speed: 80, aggro: 66, color: '#9fd0ff', expire: this.time + D.dur });
           u.lvl = 1;
         }
         this.ev('reinf', { x: n.x, y: n.y });
