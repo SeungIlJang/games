@@ -7,11 +7,11 @@
  *   이 파일은 틀이다. tools/build-dist.js 가 배포본을 만들 때 아래 두 값을 채운다.
  *   개발 서버(http://localhost)에서는 등록하지 않는다(src/main.js).
  */
-const BUILD = "a064916b18";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
+const BUILD = "76c92a3020";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=8d691b1636",
+  "./manifest.webmanifest?v=cd377de4a2",
   "./icon-192.png?v=f52f0b37f6",
   "./styles.css?v=8965a47fce",
   "./src/util.js?v=2922d871b2",
