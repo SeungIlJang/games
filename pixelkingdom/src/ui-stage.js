@@ -439,7 +439,7 @@
   function buildMenu(p, spot) {
     p.appendChild(el('div', { class: 'pp-title', text: '탑 건설' }));
     const grid = el('div', { class: 'pp-grid' });
-    for (const type of PK.TOWER_ORDER) {
+    for (const type of PK.BUILD_ORDER) {
       if (!game.canBuild(type)) continue;
       const T = PK.TOWERS[type], cost = game.cost(type, 0), st = game.tstat(type, 0, null);
       const b = el('button', { class: 'pp-btn', type: 'button', 'data-cost': cost }, R.icon('tower', type, 40), el('b', { text: T.name }), el('small', { text: TRAIT[type] }), costTag(cost));

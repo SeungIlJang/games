@@ -99,16 +99,20 @@
     }
     const body = el('div', { class: 'brief' });
     const m = U.modal({ title: sid + '. ' + st.name, cls: 'wide', body });
+    const goldB = el('b', { text: st.gold + Save.mods().startGold });
     const left = el('div', { class: 'brief-l' }, R.miniMap(st, 300),
       el('p', { class: 'legend' }, el('i', { class: 'lg en' }), '적이 오는 곳', el('i', { class: 'lg ex' }), '지킬 곳', el('i', { class: 'lg sp' }), '건설지'),
       el('div', { class: 'facts' },
         el('span', null, '웨이브 ', el('b', { text: st.waves.n })), el('span', null, '건설지 ', el('b', { text: PK.stageSpots(st).length })),
-        el('span', null, '시작 골드 ', el('b', { text: st.gold + Save.mods().startGold })), el('span', null, '생명 ', el('b', { text: st.lives }))));
+        el('span', null, '시작 골드 ', goldB), el('span', null, '생명 ', el('b', { text: st.lives }))));
     const right = el('div', { class: 'brief-r' });
     right.appendChild(el('p', { class: 'world-tag', text: w.name }));
     right.appendChild(el('p', { class: 'lead', text: st.brief }));
     const note = PK.unlockNote(sid);
     if (note) right.appendChild(el('p', { class: 'unlock' }, el('em', { text: '새로 열림' }), note));
+    // 이 싸움을 이기면 합류할 무사(아직 한편이 아닐 때만). 적장으로 나오는 무사는 물리치면 바로 한편이 된다
+    const join = PK.HERO_ORDER.filter((id) => PK.HEROES[id].unlockAfter === sid && !Save.heroUnlocked(id));
+    if (join.length) right.appendChild(el('p', { class: 'unlock' }, el('em', { text: '합류' }), join.map((id) => '「' + PK.HEROES[id].name + '」').join(' · ') + (PK.ENEMIES[join[0]] ? ' — 물리치면 한편이 됩니다' : ' — 이 싸움을 이기면 합류합니다')));
     // 등장하는 적
     const en = el('div', { class: 'en-row' });
     for (const id of stageEnemies(st)) {
@@ -152,7 +156,13 @@
     right.append(el('h3', { text: '난이도' }), dseg);
     if (rec) right.appendChild(el('p', { class: 'best' }, '최고 기록 ', U.stars(rec.stars, 3, 'sm'), ' 남은 생명 ' + rec.lives + ' · ' + PK.fmtTime(rec.time)));
     body.append(left, right);
-    m.box.appendChild(el('div', { class: 'modal-foot' }, U.btn('지도로', 'ghost', () => U.closeModal(m)), U.btn('출전!', 'primary big', () => PK.Stage.start(sid))));
+    // 출전하기 전에 여기서 바로 업그레이드를 살 수 있다. 사고 돌아오면 남은 별과 시작 골드를 다시 적는다
+    const badge = el('em', { class: 'badge' });
+    const sync = () => { const free = Save.freeStars(); badge.textContent = free > 0 ? free : ''; badge.classList.toggle('on', free > 0); goldB.textContent = st.gold + Save.mods().startGold; };
+    const upg = U.btn('업그레이드', 'nav brief-upg', () => openUpgrades(sync));
+    upg.appendChild(badge);
+    sync();
+    m.box.appendChild(el('div', { class: 'modal-foot' }, upg, U.btn('지도로', 'ghost', () => U.closeModal(m)), U.btn('출전!', 'primary big', () => PK.Stage.start(sid))));
   }
 
   /* ── 결과 ── */
@@ -182,9 +192,11 @@
       const stars = PK.starsFor(res.lives, res.livesMax);
       const sw = U.stars(0, 3, 'big');
       const bosses = PK.stageBosses(st);
-      body.append(el('h2', { class: 'res-title', text: bosses.length ? bosses.map((b) => PK.ENEMIES[b].name).join(' · ') + ' 격파!' : '방어 성공!' }), sw);
+      // 제목·별·한 줄을 한 덩어리로 묶는다 — 낮은 화면(가로 폰)에서는 한 줄로 눕혀 아래 내용이 보이게 한다
+      const head = el('div', { class: 'res-head' }, el('h2', { class: 'res-title', text: bosses.length ? bosses.map((b) => PK.ENEMIES[b].name).join(' · ') + ' 격파!' : '방어 성공!' }), sw);
+      body.appendChild(head);
       for (let i = 0; i < stars; i++) setTimeout(() => { if (!sw.isConnected) return; sw.children[i].classList.add('on', 'pop'); A.play('star'); }, 450 + i * 380);
-      body.appendChild(el('p', { class: 'res-sub', text: stars === 3 ? '완벽한 방어!' : stars === 2 ? '별 3개: 생명을 ' + Math.ceil(res.livesMax * 0.9) + ' 이상 남기기' : '별 2개: 생명을 ' + Math.ceil(res.livesMax * 0.4) + ' 이상 남기기' }));
+      head.appendChild(el('p', { class: 'res-sub', text: stars === 3 ? '완벽한 방어!' : stars === 2 ? '별 3개: 생명을 ' + Math.ceil(res.livesMax * 0.9) + ' 이상 남기기' : '별 2개: 생명을 ' + Math.ceil(res.livesMax * 0.4) + ' 이상 남기기' }));
       body.appendChild(el('div', { class: 'facts' },
         el('span', null, '남은 생명 ', el('b', { text: res.lives + ' / ' + res.livesMax })), el('span', null, '걸린 시간 ', el('b', { text: PK.fmtTime(res.time) })),
         el('span', null, '처치 ', el('b', { text: res.kills })), res.bonus ? el('span', null, '조기 호출 ', el('b', { text: '+' + res.bonus })) : null,
@@ -204,7 +216,7 @@
       if (last && out.first) foot.push(U.btn('다시 하기', 'ghost', retry), U.btn('엔딩 보기', 'primary big', () => { PK.Stage.quit(); showMap(res.sid); showEnding(); }));
       else foot.push(U.btn('다시 하기', 'ghost', retry), U.btn('지도', 'ghost', leave(() => toMap())), next ? U.btn('다음 스테이지', 'primary big', leave(() => { toMap(next.id); openBriefing(next.id); })) : null);
     } else {
-      body.append(el('h2', { class: 'res-title', text: '패배' }), el('p', { class: 'res-sub', text: '웨이브 ' + res.wave + ' / ' + res.waves + '에서 성문이 무너졌습니다.' }));
+      body.appendChild(el('div', { class: 'res-head' }, el('h2', { class: 'res-title', text: '패배' }), el('p', { class: 'res-sub', text: '웨이브 ' + res.wave + ' / ' + res.waves + '에서 성문이 무너졌습니다.' })));
       if (out.xp) body.appendChild(xpBlock(res.heroId, out));
       const tips = el('ul', { class: 'news' });
       const free = Save.freeStars();
@@ -237,17 +249,17 @@
   }
 
   /* ── 업그레이드 ── */
-  function openUpgrades() {
+  function openUpgrades(after) { // after: 창을 닫은 뒤 부를 것(출전 준비 창에서 열었을 때)
     const body = el('div', { class: 'upg' });
-    const m = U.modal({ title: '업그레이드', cls: 'wide', body, onClose: () => { if (U.screen === 'map') renderMap(0); } });
+    const m = U.modal({ title: '업그레이드', cls: 'wide', body, onClose: () => { if (U.screen === 'map') renderMap(0); if (typeof after === 'function') after(); } });
     let sel = null;
     const lvOf = (line) => Save.data.upg[line] || 0;
     function pickDefault() {
       const free = Save.freeStars();
       let best = null;
-      for (const line of PK.UPGRADE_ORDER) { const i = lvOf(line), it = PK.UPGRADES[line].items[i]; if (it && it.cost <= free && (!best || it.cost < best.cost)) best = { line, i, cost: it.cost }; }
-      if (!best) for (const line of PK.UPGRADE_ORDER) { const i = lvOf(line); if (PK.UPGRADES[line].items[i]) { best = { line, i }; break; } }
-      return best || { line: 'arrow', i: 4 };
+      for (const line of PK.UPGRADE_ROWS) { const i = lvOf(line), it = PK.UPGRADES[line].items[i]; if (it && it.cost <= free && (!best || it.cost < best.cost)) best = { line, i, cost: it.cost }; }
+      if (!best) for (const line of PK.UPGRADE_ROWS) { const i = lvOf(line); if (PK.UPGRADES[line].items[i]) { best = { line, i }; break; } }
+      return best || { line: PK.UPGRADE_ROWS[0], i: 4 };
     }
     function draw() {
       const free = Save.freeStars();
@@ -266,7 +278,7 @@
         det.appendChild(b);
       }
       body.appendChild(el('div', { class: 'upg-pin' }, det));
-      for (const line of PK.UPGRADE_ORDER) {
+      for (const line of PK.UPGRADE_ROWS) {
         const L = PK.UPGRADES[line], lv = lvOf(line);
         const row = el('div', { class: 'upg-row', style: '--c:' + L.color }, el('div', { class: 'upg-name' }, el('i', { class: 'swatch' }), el('b', { text: L.name }), el('small', { text: lv + ' / ' + L.items.length })));
         const nodes = el('div', { class: 'upg-nodes' });
@@ -365,7 +377,7 @@
         el('span', null, '놓치면 생명 ', el('b', { text: t.boss ? '전부' : '-' + (t.lives || 1) }))),
       traits.length ? el('p', { class: 'traits' }, traits.map((x) => el('em', { text: x }))) : null,
       el('p', { class: 'unlock' }, el('em', { text: '대처' }), t.tip),
-      t.fig ? el('p', { class: 'unlock' }, el('em', { text: '합류' }), PK.HEROES[t.fig].unlockAfter + '번 스테이지를 끝내면 아군 영웅이 됩니다.') : null,
+      t.fig ? el('p', { class: 'unlock' }, el('em', { text: '합류' }), '이 적장을 물리치고 ' + PK.HEROES[t.fig].unlockAfter + '번 스테이지를 끝내면 바로 아군 영웅이 됩니다.') : null,
       el('p', { class: 'dim', text: '굵은 은색 테 = 갑옷(화살·돌에 강함) · 하늘색 점선 테 = 법술 저항. 적장은 발밑에 두릅니다.' })) });
   }
   function openCodex(tab) {
@@ -387,7 +399,7 @@
       body.appendChild(tabs);
       const pane = el('div', { class: 'codex-pane' });
       if (cur === 'tower') {
-        for (const type of PK.TOWER_ORDER) {
+        for (const type of PK.BUILD_ORDER) {
           const T = PK.TOWERS[type];
           const card = el('div', { class: 'cx-tower', style: '--c:' + T.color }, el('div', { class: 'hb-head' }, R.icon('tower', type, 52), el('div', null, el('b', { text: T.name }), el('small', { text: T.desc }))));
           const ul = el('ul', { class: 'tiers' });
@@ -400,7 +412,7 @@
           pane.appendChild(card);
         }
       } else if (cur === 'hero') {
-        pane.appendChild(el('p', { class: 'dim', text: '세 나라의 이름난 왕과 장군 ' + PK.HERO_ORDER.length + '명. 백제·고구려의 무사는 먼저 적장으로 만나고, 싸움이 끝난 뒤 한편이 됩니다.' }));
+        pane.appendChild(el('p', { class: 'dim', text: '세 나라의 이름난 왕과 장군 ' + PK.HERO_ORDER.length + '명. 백제·고구려의 무사는 먼저 적장으로 만나고, 물리치면 바로 한편이 됩니다.' }));
         for (const nation of PK.NATIONS) {
           pane.appendChild(el('h3', { text: nation }));
           for (const rank of ['왕', '장군']) for (const id of PK.HERO_ORDER) {

@@ -90,6 +90,8 @@
     ] },
   };
   PK.UPGRADE_ORDER = ['arrow', 'mage', 'bomb', 'barracks', 'royal', 'reinf'];
+  // 업그레이드 창에 늘어놓는 순서. UPGRADE_ORDER 는 밸런스 봇이 별을 쓰는 순서라 바꾸지 않는다(바꾸면 스테이지마다 봇의 업그레이드가 달라진다)
+  PK.UPGRADE_ROWS = ['barracks', 'arrow', 'bomb', 'mage', 'royal', 'reinf'];
 
   PK.baseMods = function () {
     return {
@@ -127,8 +129,9 @@
 
   /* ── 무사 17명 ─────────────────────────────────────────────────────────
    *   신라 7 · 백제 3 · 고구려 7. 실제로는 서로 다른 때를 산 인물들을 한자리에 모았다(이 게임의 설정).
-   *   신라의 무사는 싸움이 이어지며 차례로 합류하고, 백제·고구려의 무사는 그 나라와의 싸움이 끝난 뒤 합류한다.
-   *   백제·고구려의 무사는 그 전에 적장으로 먼저 만난다(data-enemies.js 의 fig).
+   *   백제·고구려의 무사는 먼저 적장으로 만나고(data-enemies.js 의 fig), 그 적장을 물리친 스테이지를 끝내면 바로 합류한다
+   *   (unlockAfter = 적장으로 서는 스테이지. tools/sim.js --check 가 맞는지 본다). 신라의 무사는 그 사이사이와 뒤에 차례로 합류한다.
+   *   startLevel 은 합류할 때 김유신이 올라 있을 레벨보다 하나 낮게 잡는다(늦게 온 무사가 처음부터 다시 키우지 않게).
    *   from 나라 / rank 왕·장군 / line 한 줄 소개 / role 싸우는 방식 / look 도형으로 그릴 때의 차림
    *   skills[].id 는 아이콘과 소리의 종류다(여러 무사가 같은 것을 쓴다).
    *   김유신의 수치는 밸런스 측정(tools/sim.js)의 기준이라 건드리지 않는다. */
@@ -171,7 +174,7 @@
       ],
     },
     isabu: {
-      name: '이사부', from: '신라', rank: '장군', line: '우산국(울릉도)을 정벌', role: '근접 · 겁주기', color: '#e8a15a', unlockAfter: 4, startLevel: 2,
+      name: '이사부', from: '신라', rank: '장군', line: '우산국(울릉도)을 정벌', role: '근접 · 겁주기', color: '#e8a15a', unlockAfter: 15, startLevel: 6,
       look: { base: 'hex', hand: 'sword', back: 'lion' },
       desc: '나무 사자로 섬나라를 놀라게 한 장군. 적 무리를 한꺼번에 멈춰 세운다.',
       base: { hp: 280, dmg: [15, 22], armor: 0.25, cd: 0.95, speed: 96, aggro: 85 },
@@ -183,7 +186,7 @@
       ],
     },
     jinheung: {
-      name: '진흥왕', from: '신라', rank: '왕', line: '한강 유역을 차지하고 순수비를 세움', role: '근접 방어 · 지원', color: '#d9c46a', unlockAfter: 8, startLevel: 3,
+      name: '진흥왕', from: '신라', rank: '왕', line: '한강 유역을 차지하고 순수비를 세움', role: '근접 방어 · 지원', color: '#d9c46a', unlockAfter: 17, startLevel: 7,
       look: { base: 'hex', hand: 'stele', head: 'crown' },
       desc: '화랑도를 일으킨 임금. 튼튼하게 버티며 주변 아군의 방어를 크게 높인다.',
       base: { hp: 290, dmg: [13, 19], armor: 0.3, cd: 1.0, speed: 94, aggro: 85 },
@@ -195,7 +198,7 @@
       ],
     },
     munmu: {
-      name: '문무왕', from: '신라', rank: '왕', line: '삼국 통일을 완성', role: '원거리 법술 · 지원', color: '#5aa9ff', unlockAfter: 10, startLevel: 4,
+      name: '문무왕', from: '신라', rank: '왕', line: '삼국 통일을 완성', role: '원거리 법술 · 지원', color: '#5aa9ff', unlockAfter: 13, startLevel: 5,
       look: { base: 'hex', hand: 'orb', head: 'crown' },
       desc: '죽어서도 바다의 용이 되어 나라를 지키겠다던 임금. 물의 법술로 멀리서 싸운다.',
       base: { hp: 185, dmg: [5, 8], armor: 0.05, cd: 1.0, speed: 93, aggro: 34,
@@ -223,7 +226,7 @@
 
     /* ── 백제 (1장을 끝낸 뒤 합류) ── */
     gyebaek: {
-      name: '계백', from: '백제', rank: '장군', line: '황산벌에서 5천 결사대로 싸우다 전사', role: '근접 공격', color: '#e06aa6', unlockAfter: 6, startLevel: 3,
+      name: '계백', from: '백제', rank: '장군', line: '황산벌에서 5천 결사대로 싸우다 전사', role: '근접 공격', color: '#e06aa6', unlockAfter: 4, startLevel: 2,
       look: { base: 'diamond', hand: 'bigblade', head: 'band' },
       desc: '빠르고 매섭게 벤다. 김유신보다 덜 튼튼하다.',
       base: { hp: 250, dmg: [19, 27], armor: 0.2, cd: 0.85, speed: 100, aggro: 85 },
@@ -235,7 +238,7 @@
       ],
     },
     uija: {
-      name: '의자왕', from: '백제', rank: '왕', line: '백제의 마지막 왕', role: '근접 · 지원', color: '#c9a0dc', unlockAfter: 7, startLevel: 3,
+      name: '의자왕', from: '백제', rank: '왕', line: '백제의 마지막 왕', role: '근접 · 지원', color: '#c9a0dc', unlockAfter: 5, startLevel: 2,
       look: { base: 'diamond', hand: 'sword', head: 'crown' },
       desc: '신라의 성 마흔 곳을 빼앗던 젊은 날의 임금. 싸우면서 아군도 돌본다.',
       base: { hp: 265, dmg: [14, 20], armor: 0.25, cd: 0.95, speed: 96, aggro: 80 },
@@ -247,7 +250,7 @@
       ],
     },
     geunchogo: {
-      name: '근초고왕', from: '백제', rank: '왕', line: '백제의 전성기를 이끈 정복 군주', role: '근접 광역', color: '#9b5de5', unlockAfter: 9, startLevel: 4,
+      name: '근초고왕', from: '백제', rank: '왕', line: '백제의 전성기를 이끈 정복 군주', role: '근접 광역', color: '#9b5de5', unlockAfter: 6, startLevel: 3,
       look: { base: 'diamond', hand: 'sevenblade', head: 'crown' },
       desc: '일곱 갈래 칼 칠지도를 든 임금. 빠르게 움직이며 주변을 넓게 벤다.',
       base: { hp: 270, dmg: [18, 25], armor: 0.25, cd: 0.9, speed: 108, aggro: 90 },
@@ -261,7 +264,7 @@
 
     /* ── 고구려 (2장을 끝낸 뒤 차례로 합류) ── */
     gaesomun: {
-      name: '연개소문', from: '고구려', rank: '장군', line: '당나라의 침입을 막아낸 대막리지', role: '근접 광역', color: '#ff8a3c', unlockAfter: 12, startLevel: 5,
+      name: '연개소문', from: '고구려', rank: '장군', line: '당나라의 침입을 막아낸 대막리지', role: '근접 광역', color: '#ff8a3c', unlockAfter: 10, startLevel: 4,
       look: { base: 'pent', hand: 'sword', back: 'fiveblades' },
       desc: '다섯 자루 칼을 차고 다녔다. 가까이서도 강하고, 칼을 던져 멀리 뭉친 적도 벤다.',
       base: { hp: 280, dmg: [16, 24], armor: 0.25, cd: 0.9, speed: 96, aggro: 85 },
@@ -273,7 +276,7 @@
       ],
     },
     eulji: {
-      name: '을지문덕', from: '고구려', rank: '장군', line: '살수대첩에서 수나라 대군을 격파', role: '원거리 광역 법술', color: '#c084fc', unlockAfter: 13, startLevel: 5,
+      name: '을지문덕', from: '고구려', rank: '장군', line: '살수대첩에서 수나라 대군을 격파', role: '원거리 광역 법술', color: '#c084fc', unlockAfter: 9, startLevel: 4,
       look: { base: 'pent', hand: 'fan' },
       desc: '불과 물의 계책으로 무리를 쓸어 버리는 지략가. 몸은 약하다.',
       base: { hp: 175, dmg: [5, 8], armor: 0, cd: 1.0, speed: 92, aggro: 34,
@@ -286,7 +289,7 @@
       ],
     },
     manchun: {
-      name: '양만춘', from: '고구려', rank: '장군', line: '안시성에서 당 태종을 물리침', role: '원거리 물리', color: '#7ed957', unlockAfter: 14, startLevel: 6,
+      name: '양만춘', from: '고구려', rank: '장군', line: '안시성에서 당 태종을 물리침', role: '원거리 물리', color: '#7ed957', unlockAfter: 8, startLevel: 3,
       look: { base: 'pent', hand: 'bow', head: 'feather' },
       desc: '맥궁으로 멀리서 빠르게 쏜다. 공중 적에게도 강하다.',
       base: { hp: 210, dmg: [6, 10], armor: 0.1, cd: 1.0, speed: 105, aggro: 34,
@@ -299,7 +302,7 @@
       ],
     },
     ondal: {
-      name: '온달', from: '고구려', rank: '장군', line: "평강공주와의 이야기로 유명한 '바보 온달'", role: '근접 방어', color: '#8fb86a', unlockAfter: 15, startLevel: 6,
+      name: '온달', from: '고구려', rank: '장군', line: "평강공주와의 이야기로 유명한 '바보 온달'", role: '근접 방어', color: '#8fb86a', unlockAfter: 7, startLevel: 3,
       look: { base: 'pent', hand: 'club', size: 1.12 },
       desc: '몸집이 크고 힘이 장사다. 가장 튼튼하지만 느리다.',
       base: { hp: 330, dmg: [15, 21], armor: 0.25, cd: 1.05, speed: 92, aggro: 85 },
@@ -311,7 +314,7 @@
       ],
     },
     gwanggaeto: {
-      name: '광개토대왕', from: '고구려', rank: '왕', line: '만주와 한강 이북까지 영토를 넓힌 정복 군주', role: '근접 기마', color: '#f25f4c', unlockAfter: 16, startLevel: 6,
+      name: '광개토대왕', from: '고구려', rank: '왕', line: '만주와 한강 이북까지 영토를 넓힌 정복 군주', role: '근접 기마', color: '#f25f4c', unlockAfter: 11, startLevel: 5,
       look: { base: 'pent', hand: 'spear', head: 'crown', back: 'banner' },
       desc: '말을 달려 가장 빨리 움직인다. 돌격으로 적 무리를 휩쓴다.',
       base: { hp: 275, dmg: [18, 26], armor: 0.3, cd: 0.9, speed: 128, aggro: 100 },
@@ -323,7 +326,7 @@
       ],
     },
     jangsu: {
-      name: '장수왕', from: '고구려', rank: '왕', line: '평양으로 천도하고 백제 한성을 함락', role: '원거리 물리', color: '#4cc9c0', unlockAfter: 17, startLevel: 7,
+      name: '장수왕', from: '고구려', rank: '왕', line: '평양으로 천도하고 백제 한성을 함락', role: '원거리 물리', color: '#4cc9c0', unlockAfter: 11, startLevel: 5,
       look: { base: 'pent', hand: 'scepter', head: 'crown' },
       desc: '아흔여덟 해를 산 임금. 느리지만 묵직한 한 발을 멀리서 쏘고, 스스로를 크게 치유한다.',
       base: { hp: 220, dmg: [7, 11], armor: 0.15, cd: 1.0, speed: 96, aggro: 34,
@@ -336,7 +339,7 @@
       ],
     },
     jumong: {
-      name: '주몽', from: '고구려', rank: '왕', line: '활의 명수로 전하는 고구려 건국 시조', role: '원거리 물리 · 저격', color: '#ffd166', unlockAfter: 18, startLevel: 7,
+      name: '주몽', from: '고구려', rank: '왕', line: '활의 명수로 전하는 고구려 건국 시조', role: '원거리 물리 · 저격', color: '#ffd166', unlockAfter: 12, startLevel: 5,
       look: { base: 'pent', hand: 'bigbow', head: 'crown' },
       desc: '동명성왕. 가장 멀리, 가장 빠르게 쏜다. 한 발로 적장을 노린다.',
       base: { hp: 215, dmg: [7, 11], armor: 0.1, cd: 1.0, speed: 108, aggro: 34,

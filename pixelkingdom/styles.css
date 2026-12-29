@@ -26,7 +26,7 @@ canvas.ic, canvas.glyph { display: block; flex: none; }
 .star.pop { animation: starpop .45s; }
 .stars { display: inline-flex; gap: 2px; }
 .stars.sm .star { width: 13px; height: 13px; }
-.stars.big .star { width: 58px; height: 58px; margin: 0 4px; }
+.stars.big .star { width: 44px; height: 44px; margin: 0 3px; }
 .shp { display: inline-block; flex: none; }
 .shp.coin { width: 13px; height: 13px; border-radius: 50%; background: var(--gold); box-shadow: inset 0 0 0 2px #b98d12; }
 .shp.heart { width: 15px; height: 14px; background: var(--red); clip-path: polygon(50% 100%, 0 45%, 0 18%, 18% 0, 38% 0, 50% 16%, 62% 0, 82% 0, 100% 18%, 100% 45%); }
@@ -228,6 +228,7 @@ canvas.ic, canvas.glyph { display: block; flex: none; }
 .xbtn { width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
 .modal-body { padding: 6px 18px 14px; overflow: auto; -webkit-user-select: text; user-select: text; }
 .modal-foot { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+.modal-foot .brief-upg { margin-right: auto; }
 .modal h3 { margin: 12px 0 6px; font-size: 13px; font-weight: 700; color: var(--dim); }
 .lead { margin: 4px 0 8px; font-size: 15px; line-height: 1.55; }
 .world-tag { margin: 0; font-size: 12px; font-weight: 800; color: var(--gold); }
@@ -309,10 +310,11 @@ button.en-chip:hover { border-color: #fff; }
 .seg-btn.d-hard.on { border-color: var(--red); background: #351a18; }
 .best { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 13px; color: var(--dim); }
 
-.result { text-align: center; padding-top: 10px; }
-.res-title { margin: 4px 0 10px; font-size: 28px; }
+.result { text-align: center; padding-top: 6px; }
+.res-head { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 10px; }
+.res-title { margin: 0; font-size: 24px; }
 .result.lose .res-title { color: #ffb4a8; }
-.res-sub { margin: 8px 0; color: var(--dim); }
+.res-sub { margin: 0; color: var(--dim); }
 .result .facts { justify-content: center; }
 .xp { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; padding: 10px; border-radius: 12px; background: var(--deep); border: 1px solid var(--line); text-align: left; }
 .xp-main { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 4px; }
@@ -443,14 +445,32 @@ button.en-chip:hover { border-color: #fff; }
   .hbtn { width: 32px; height: 32px; }
   .wavebtn { height: 32px; min-width: 170px; font-size: 13px; }
   .chip { padding: 3px 9px; }
-  .bar { flex-direction: column; flex-wrap: nowrap; gap: 8px; padding: 8px; min-height: 0; overflow: auto; border-top: 0; border-left: 1px solid var(--line); }
-  .hero-card { flex-wrap: wrap; border-right: 0; padding-right: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .bar { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 6px 8px; min-height: 0; overflow: auto; border-top: 0; border-left: 1px solid var(--line); }
+  .hero-card { flex-wrap: wrap; border-right: 0; padding-right: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
   .hero-info { flex: 1; width: auto; }
   .skills { flex-basis: 100%; }
-  .spells { border-right: 0; padding-right: 0; margin-left: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-  .abtn { width: auto; flex: 1; height: 52px; }
-  .preview { flex-direction: column; align-items: stretch; flex: none; flex-basis: auto; }
-  .pv-row { flex-wrap: wrap; overflow: visible; }
+  .spells { border-right: 0; padding-right: 0; margin-left: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .abtn { width: auto; flex: 1; height: 48px; }
+  /* 다음 웨이브 미리보기는 기둥 맨 아래라, 기둥이 화면보다 길어지면 적 칸부터 잘려 안 보인다.
+     그래서 기둥을 낮게 짜고(이름표는 한 줄), 적 종류가 많아도(한 웨이브에 5종까지) 한 줄에 다 들어가게 칸을 나눠 준다 */
+  .preview { flex-direction: column; align-items: stretch; flex: none; flex-basis: auto; gap: 4px; }
+  .pv-label { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+  .pv-label b { font-size: 14px; }
+  .pv-label small { font-size: 11.5px; }
+  .pv-row { gap: 4px; overflow: visible; }
+  .pv-en { flex: 1 1 0; min-width: 0; max-width: 52px; padding: 3px 2px 2px; }
+  .pv-en .ic { max-width: 100%; height: auto !important; } /* 캔버스에 박힌 크기(34px)를 칸 폭에 맞춰 줄인다 */
+  /* 결과 창: 제목·별·한 줄을 한 줄로 눕혀 아래 내용(기록·경험치·소식)에 자리를 준다 */
+  .result { padding-top: 2px; }
+  .res-head { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin-bottom: 6px; }
+  .res-title { font-size: 20px; }
+  .res-sub { font-size: 13px; }
+  .stars.big .star { width: 28px; height: 28px; margin: 0 2px; }
+  .result .facts { gap: 5px; margin: 6px 0; }
+  .result .facts span { padding: 3px 7px; }
+  .modal.res .modal-foot { padding-top: 7px; padding-bottom: 9px; }
+  .modal.res .btn.big { padding: 10px 22px; font-size: 16px; }
+  .xp { margin: 6px 0; padding: 7px 10px; }
   /* 가로 폰: 창을 전장 칸의 구석(고른 탑의 반대쪽)에 붙인다. 내용이 길어 칸 높이를 넘으면(.wide — 특화 선택 등)
      낮고 넓게 편다: 윗줄에 탑 정보와 판매, 아랫줄에 고를 것을 나란히. 스크롤 없이 단추가 다 보여야 한다. */
   .popup.dock { left: auto; width: 200px; }

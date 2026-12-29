@@ -51,6 +51,8 @@
     },
   };
   PK.TOWER_ORDER = ['arrow', 'barracks', 'mage', 'bomb'];
+  // 건설 창과 도감에 늘어놓는 순서: 싼 것부터. TOWER_ORDER 는 밸런스 봇과 그림 도구가 쓰는 순서라 바꾸지 않는다(바꾸면 봇의 선택이 달라진다)
+  PK.BUILD_ORDER = ['barracks', 'arrow', 'mage', 'bomb'];
 
   // 최종 특화(4단계). 3단계 탑에서 둘 중 하나를 고른다.
   PK.SPECS = {
