@@ -22,6 +22,7 @@
     winAt: 2,                                     // 두 합부터 이긴 것으로 친다
     stun: 2.5,                                    // 진 적장이 비틀거리는 시간
     hurt: 0.5,                                    // 한 합만 이기고 진 영웅이 잃는 체력(한 합도 못 이기면 쓰러진다)
+    captain: { dmg: [0, 0.3, 1, 1], xp: 0.1, stun: 2 }, // 선봉장: 지면 그 자리에서 쓰러지고, 남은 적군이 stun 초 동안 넋을 잃는다
     tells: {
       heavy: ['무기를 머리 위로 높이 치켜든다', '온몸의 힘을 모아 내리치려 한다', '발을 구르며 크게 휘두른다'],
       thrust: ['무기 끝을 곧게 겨눈다', '몸을 낮추고 찔러 들어온다', '한 걸음 파고들며 찌른다'],
@@ -34,6 +35,25 @@
       open: ['내리치려다 발이 미끄러진다', '찌르려다 균형을 잃는다'],
     },
   };
+
+  /* 선봉장: 적장이 없는 싸움의 가운데쯤에 부대를 이끌고 나온다. 같은 병과의 병사보다 크고 튼튼하고, 일기토를 청할 수 있다.
+   *   type 병과 · at 나오는 웨이브(전체 웨이브 수의 몫) · say [나타날 때, 겨루기에 답할 때, 졌을 때, 이겼을 때]
+   *   체력은 그 웨이브 예산의 share 만큼이 되게 waves.js 가 정하고, 그만큼 다른 병사를 줄인다. */
+  PK.CAPTAIN = { share: 0.45, hp: [1.6, 8], r: 1.35, dmg: 1.6, speed: 48, bounty: 0.8, lives: 3 };
+  PK.CAPTAINS = {
+    2: { type: 'armored', name: '백제 선봉장', say: ['이 마을은 오늘부터 백제 땅이다!', '신라에도 배짱 있는 자가 있었군.', '이, 이럴 리가…', '선봉도 못 넘으면서 사비성을 넘보느냐.'] },
+    3: { type: 'armored', name: '탄현 수비대장', say: ['탄현은 한 사람이 천 명을 막는 고개다.', '좋다. 이 고개를 걸고 겨루자.', '고개가… 뚫렸구나…', '탄현은 그냥 넘는 고개가 아니다.'] },
+    13: { type: 'tarmored', name: '당군 선봉장', say: ['삼국이 지친 지금이 때다. 단숨에 밀어붙여라!', '한 칼에 끝내 주마.', '지친 군사가 아니었단 말인가…', '이 고개는 이제 우리 것이다.'] },
+    14: { type: 'mohe', name: '말갈 부대장', say: ['눈보라쯤은 고향 바람이다. 가자!', '나와 맞서겠다고? 재미있군!', '눈이… 앞을 가린다…', '계곡에 묻히고 싶지 않거든 비켜라.'] },
+    15: { type: 'pavise', name: '방패 부대장', say: ['방패를 맞대라. 얼음길을 그대로 밀고 간다!', '내 방패를 뚫을 수 있겠느냐.', '방패가… 갈라졌다…', '그 무기로는 흠집도 못 낸다.'] },
+    17: { type: 'modao', name: '맥도 부대장', say: ['매소성의 대군이 뒤에 있다. 길을 열어라!', '긴 칼의 맛을 보여 주지.', '이 칼을 피하다니…', '한 번 휘두르면 그만이다.'] },
+    19: { type: 'cataphract', name: '철기 선봉장', say: ['갯벌이 무엇이냐. 철기는 멈추지 않는다!', '말에서 내릴 것도 없다.', '말굽이… 빠졌다…', '진흙 속에 누워라.'] },
+    20: { type: 'modao', name: '나루 돌격대장', say: ['나루는 불타도 우리는 멈추지 않는다!', '불길 속에서 겨루자.', '불길이… 등 뒤로…', '나루는 이미 우리 것이다.'] },
+    21: { type: 'cataphract', name: '목책 돌파대장', say: ['목책을 부수고 포구를 열어라!', '목책 대신 네가 막겠다고?', '나무 울타리 하나를 못 넘다니…', '울타리도 사람도 부서지는 법이다.'] },
+    22: { type: 'modao', name: '맥도 대장', say: ['불 고리 한가운데로 나와 보아라!', '좋다. 불이 꺼지기 전에 끝내자.', '불보다 뜨거운 칼이구나…', '재가 되어 돌아가라.'] },
+    23: { type: 'cataphract', name: '철기 대장', say: ['설인귀 장군께 길을 열어 드려라!', '장군께 좋은 소식이 되겠군.', '장군… 포구를 조심하십시오…', '이제 포구만 남았다.'] },
+  };
+  const CAPT_AT = 0.62;
 
   // 영웅의 말: call 겨루기를 청할 때 / win 이겼을 때
   const H = {
@@ -98,13 +118,15 @@
   const MIRROR = ['나와 똑같은 얼굴이라니. 누가 진짜인지 가리자.', '거울을 보는 것 같구나. 오너라!', '또 하나의 나'];
 
   const nz = (v, d) => (v === undefined ? d : v);
-  // 두 사람의 대사를 한데 모은다. rival 이 있으면 인연이 있는 상대다
-  PK.duelLines = function (heroId, bossId) {
-    const h = H[heroId] || ['나와 겨루자!', '내가 이겼다.'], b = B[bossId] || ['길을 비켜라!', '좋다, 오너라.', '이럴 수가…', '아직 멀었다.'];
-    const fig = PK.ENEMIES[bossId] && PK.ENEMIES[bossId].fig;
+  // 두 사람의 대사를 한데 모은다. rival 이 있으면 인연이 있는 상대다. capt = 상대가 선봉장일 때 그 자료(웨이브에 실린 것)
+  PK.duelLines = function (heroId, bossId, capt) {
+    const h = H[heroId] || ['나와 겨루자!', '내가 이겼다.'], b = (capt && capt.say) || B[bossId] || ['길을 비켜라!', '좋다, 오너라.', '이럴 수가…', '아직 멀었다.'];
+    const fig = !capt && PK.ENEMIES[bossId] && PK.ENEMIES[bossId].fig;
     const r = fig === heroId ? MIRROR : R[heroId + '|' + bossId] || null;
     return { call: r ? r[0] : h[0], reply: r ? r[1] : b[1], rival: r ? r[2] : null, heroWin: h[1], bossLose: b[2], bossWin: b[3], enter: nz(b[0], '') };
   };
+  // 그 스테이지의 선봉장이 나오는 웨이브(1부터). 없으면 0
+  PK.captainWave = (stage) => (PK.CAPTAINS[stage.id] ? Math.max(2, Math.round(stage.waves.n * CAPT_AT)) : 0);
   PK.DUEL_RIVALS = Object.keys(R);
   PK.DUEL_VOICES = { heroes: Object.keys(H), bosses: Object.keys(B) };
 })();

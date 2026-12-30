@@ -80,6 +80,15 @@
     crown() { arp([523, 784, 1046, 1568], 0.07, 0.34, 'triangle', 0.13); },
     lion() { tone(110, 0.6, 'sawtooth', 0.2, 60); tone(165, 0.5, 'square', 0.07, 80); noise(0.5, 0.14, 350); },
     shot() { noise(0.05, 0.22, 3600, 'highpass'); tone(1500, 0.22, 'square', 0.08, 500); tone(110, 0.18, 'sine', 0.14, 60, 0.05); },
+    coin() { for (let i = 0; i < 4; i++) tone(1175 + i * 130, 0.1, 'square', 0.08, 1700, i * 0.06); },
+    land() { tone(98, 0.4, 'sine', 0.24, 60); noise(0.3, 0.2, 500); arp([392, 587], 0.1, 0.24, 'triangle', 0.1); },
+    dragon() { noise(0.9, 0.24, 700); tone(130, 0.8, 'sawtooth', 0.14, 330); tone(196, 0.7, 'sine', 0.12, 392, 0.1); },
+    wind() { noise(1.1, 0.24, 1500, 'bandpass'); noise(0.8, 0.12, 700, 'bandpass', 0.2); },
+    throw() { tone(150, 0.22, 'sine', 0.2, 620); noise(0.28, 0.26, 600, 'lowpass', 0.24); },
+    strike() { if (can('strike', 70)) { noise(0.12, 0.2, 1500); tone(150, 0.12, 'sine', 0.14, 70); } },
+    slash() { if (can('slash', 60)) noise(0.09, 0.18, 3200, 'highpass'); },
+    rain() { if (can('rain', 200)) noise(0.16, 0.07, 3400, 'highpass'); },
+    time() { arp([1568, 1318, 1046, 784], 0.09, 0.3, 'sine', 0.12); tone(196, 0.6, 'triangle', 0.1); },
     levelup() { arp([523, 659, 784, 1046, 1318], 0.07, 0.3, 'triangle', 0.15); },
     wave() { tone(330, 0.32, 'sawtooth', 0.13); tone(440, 0.32, 'sawtooth', 0.1, null, 0.05); },
     bossWave() { arp([110, 104, 98, 92], 0.22, 0.5, 'sawtooth', 0.2); noise(0.9, 0.12, 300); },
@@ -94,6 +103,10 @@
     udead() { tone(300, 0.2, 'sawtooth', 0.09, 90); },
     enrage() { arp([98, 147, 196], 0.1, 0.5, 'sawtooth', 0.2); },
   };
+
+  // 소리가 비슷한 기술끼리 나눠 쓴다
+  const SAME = { breach: 'smash', conquer: 'resolve', heart: 'guard', horse: 'charge', leap: 'smash', stele: 'crown', fleet: 'meteorCast', squad: 'reinf', rally: 'guard', seven: 'blades', banner: 'charge', rock: 'fireball', multi: 'focus' };
+  for (const k in SAME) if (!SFX[k]) SFX[k] = SFX[SAME[k]];
 
   PK.audio = {
     play(name) { try { const f = SFX[name]; if (f) f(); } catch (e) { /* 소리는 실패해도 게임에 영향이 없다 */ } },

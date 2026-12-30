@@ -18,13 +18,13 @@
   function open(game, done) {
     const d = game.duel;
     if (!d || live) return;
-    const D = PK.DUEL, H = PK.HEROES[d.hero.heroId], B = d.boss.t, L = d.lines, th = PK.worldOf(game.stage).theme;
+    const D = PK.DUEL, H = PK.HEROES[d.hero.heroId], B = d.boss.t, name = d.boss.name, capt = !!d.boss.captain, L = d.lines, th = PK.worldOf(game.stage).theme;
     const fighter = (kind, id, name, color, cls) => {
       const pose = el('div', { class: 'dl-pose' }, R.icon(kind, id, 124));
       const say = el('p', { class: 'dl-say' });
       return { box: el('div', { class: 'dl-f ' + cls, style: '--c:' + color }, say, pose, el('b', { class: 'dl-name', text: name })), pose, say };
     };
-    const me = fighter('hero', d.hero.heroId, H.name, H.color, 'me'), foe = fighter('enemy', d.boss.type, B.name, B.color, 'foe');
+    const me = fighter('hero', d.hero.heroId, H.name, H.color, 'me'), foe = fighter('enemy', d.boss.type, name, B.color, 'foe');
     const pips = el('div', { class: 'dl-pips' }, ORD.map(() => el('i')));
     const mid = el('b', { class: 'dl-mid', text: '일기토' });
     const arena = el('div', { class: 'dl-arena', style: '--g1:' + th.bg[0] + ';--g2:' + th.road }, me.box, el('div', { class: 'dl-vs' }, mid, pips), foe.box);
@@ -66,7 +66,7 @@
         if (!c) { finish(); return; }
         const bar = el('i'), row = moves(pick);
         let left = c.limit, last = 0, closed = false;
-        fill(el('p', { class: 'dl-tell', text: B.name + PK.josa(B.name, '이 ', '가 ') + c.say }), el('div', { class: 'dl-time' }, bar), row);
+        fill(el('p', { class: 'dl-tell', text: name + PK.josa(name, '이 ', '가 ') + c.say }), el('div', { class: 'dl-time' }, bar), row);
         pose(foe, c.feint ? 'feint-' + c.tell : c.tell); A.play('focus');
         st.keys = (i) => pick(MOVES[i][0]);
         const tick = (ts) => {
@@ -105,7 +105,7 @@
 
     /* 3) 승부 */
     function finish() {
-      const won = d.wins >= D.winAt, cut = Math.round((D.dmg[d.wins] + (won && d.rival ? D.rivalDmg : 0)) * 100);
+      const won = d.wins >= D.winAt, cut = Math.round(game.duelCut() * 100);
       mid.textContent = won ? '승리' : '패배';
       pose(me, won ? 'proud' : 'down'); pose(foe, won ? 'down' : 'proud');
       talk(me, won ? L.heroWin : ''); talk(foe, won ? L.bossLose : L.bossWin);
@@ -114,8 +114,8 @@
       st.enter = end;
       fill(el('p', { class: 'dl-tell ' + (won ? 'ok' : 'no'), text: won ? '일기토에서 이겼다!' : '일기토에서 졌다…' }),
         el('div', { class: 'facts dl-out' },
-          cut ? el('span', null, '적장의 체력 ', el('b', { text: '-' + cut + '%' })) : null,
-          won ? el('span', null, el('b', { text: '적장이 비틀거린다' })) : el('span', null, H.name + ' ', el('b', { text: d.wins ? '체력 -' + Math.round(D.hurt * 100) + '%' : '쓰러짐' }))),
+          capt && won ? el('span', null, el('b', { text: '선봉장이 쓰러진다' })) : cut ? el('span', null, capt ? '선봉장의 체력 ' : '적장의 체력 ', el('b', { text: '-' + cut + '%' })) : null,
+          won ? el('span', null, el('b', { text: capt ? '적군이 넋을 잃는다' : '적장이 비틀거린다' })) : el('span', null, H.name + ' ', el('b', { text: d.wins ? '체력 -' + Math.round(D.hurt * 100) + '%' : '쓰러짐' }))),
         el('div', { class: 'dl-btns' }, U.btn('전장으로', 'primary big', end)));
     }
     A.play('bossWave');

@@ -10,7 +10,7 @@
   let cv = null, ctx = null, dpr = 1, k = 1; // k: 논리 좌표(960×600) → 캔버스 픽셀
   let bg = null, scene = null;
   let T = 0, shakeAmt = 0;
-  const fx = { parts: [], rings: [], beams: [], floats: [] };
+  const fx = { stamps: [], parts: [], rings: [], beams: [], floats: [] };
 
   /* ── 기본 도구 ───────────────────────────────────────────── */
   function shade(hex, amt) {
@@ -281,21 +281,38 @@
       const since = e.cd - e.atkT;
       if (since >= 0 && since < 0.2) x += (foe.x >= e.x ? 1 : -1) * Math.sin((since / 0.2) * Math.PI) * (e.boss ? 5 : 3);
     }
-    const es = enemySprite(t), spr = es && es.sp;
+    const es = enemySprite(t), spr = es && es.sp, sk = es ? es.k * (e.captain ? 1.45 : 1) : 1; // 선봉장은 같은 병과의 그림을 더 크게 그린다
+    if (e.captain) captainFlag(c, x - face * r * 0.9, y + r * 0.9, r, face, time, scene ? scene.world : 1);
     if (spr) {
       // 그림일 때는 갑옷·법술 저항을 발밑의 테로 알린다. 적장으로 선 무사는 영웅과 같은 그림이라 붉은 바닥으로 가른다.
       const foot = y + r * 0.95;
-      footMarks(c, e, x, foot - 1, !!t.fig);
-      drawSprite(c, spr, x, foot, face, es.k);
+      footMarks(c, e, x, foot - 1, !!t.fig || !!e.captain);
+      drawSprite(c, spr, x, foot, face, sk);
     } else drawEnemyShape(c, e, x, y, time, icon);
     if (icon) return;
     // 상태 표시
     if (e.slowT > 0) { c.strokeStyle = 'rgba(120,210,255,.9)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r + 5, 0, TAU); c.stroke(); }
-    if (e.dotT > 0) { c.fillStyle = '#7ee06a'; for (let i = 0; i < 3; i++) { const a = time * 4 + i * 2.1; c.beginPath(); c.arc(x + Math.cos(a) * r * 0.8, y - r - 3 - ((time * 12 + i * 5) % 8), 1.8, 0, TAU); c.fill(); } }
+    if (e.dotT > 0 && e.dotSpread) flame(c, x, y - r * 0.6, r * 0.9, time, ph); // 불이 붙었다
+    else if (e.dotT > 0) { c.fillStyle = '#7ee06a'; for (let i = 0; i < 3; i++) { const a = time * 4 + i * 2.1; c.beginPath(); c.arc(x + Math.cos(a) * r * 0.8, y - r - 3 - ((time * 12 + i * 5) % 8), 1.8, 0, TAU); c.fill(); } }
     if (e.vulnT > 0) { c.strokeStyle = '#c084fc'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 5, y - r - 6); c.lineTo(x, y - r - 1); c.lineTo(x + 5, y - r - 6); c.stroke(); }
+    if (e.fearT > 0) { c.fillStyle = '#dff1ff'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(x + s * r * 0.9, y - r - 5 - Math.abs(Math.sin(time * 9 + s)) * 3, 1.8, 3.2, s * 0.5, 0, TAU); c.fill(); } } // 겁에 질려 땀이 튄다
+    if (e.weakT > 0) { c.strokeStyle = '#9fb4c9'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x + r + 3, y - r * 0.6); c.lineTo(x + r + 3, y + r * 0.5); c.moveTo(x + r - 1, y + r * 0.1); c.lineTo(x + r + 3, y + r * 0.6); c.lineTo(x + r + 7, y + r * 0.1); c.stroke(); } // 기가 꺾여 공격이 약하다
     if (stunned) { c.fillStyle = '#ffe14d'; for (let i = 0; i < 3; i++) { const a = time * 5 + (i * TAU) / 3; starPath(c, x + Math.cos(a) * r * 0.9, y - r - 7 + Math.sin(a) * 2, 3.4, 1.5, 4, 0); c.fill(); } }
     if (e.enraged) { c.strokeStyle = 'rgba(255,70,50,' + (0.5 + Math.sin(time * 10) * 0.3) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r + 7, 0, TAU); c.stroke(); }
-    if (!e.boss && e.hp < e.hpMax) hpbar(c, x - r, y - (spr ? spr.h * es.k - r * 0.95 : r * featExtent(t).top) - 5, r * 2, e.hp / e.hpMax);
+    const top = y - (spr ? spr.h * sk - r * 0.95 : r * featExtent(t).top) - 5;
+    if (e.captain) { // 선봉장은 이름과 체력을 늘 보인다
+      const by = Math.max(top, 26);
+      hpbar(c, x - 20, by, 40, e.hp / e.hpMax, 5);
+      c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; c.strokeText(e.name, x, by - 4); c.fillStyle = '#ffd98a'; c.fillText(e.name, x, by - 4);
+    } else if (!e.boss && e.hp < e.hpMax) hpbar(c, x - r, top, r * 2, e.hp / e.hpMax);
+  }
+  // 선봉장이 등에 진 부대 깃발. 나라(장)마다 빛깔이 다르다
+  function captainFlag(c, x, foot, r, face, time, world) {
+    const h = r * 4.2, w = r * 1.5, wave = Math.sin(time * 5) * r * 0.12, y = foot - h;
+    c.strokeStyle = '#3a2a1c'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x, foot - r * 0.4); c.lineTo(x, y); c.stroke();
+    c.fillStyle = ['#7a4fb0', '#7a4fb0', '#b0672a', '#b23a2e', '#8e2a24'][world] || '#b23a2e';
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x - face * w, y + r * 0.28 + wave); c.lineTo(x - face * w * 0.72, y + r * 0.6 + wave); c.lineTo(x - face * w, y + r * 0.95 + wave); c.lineTo(x, y + r * 1.2); c.closePath(); c.fill();
+    c.fillStyle = '#ffd98a'; c.beginPath(); c.arc(x, y - 1.5, 2.6, 0, TAU); c.fill();
   }
 
   /* ── 탑(통일신라)──────────────────────────────────────── */
@@ -507,13 +524,14 @@
     const bob = icon || u.enemy ? 0 : Math.abs(Math.sin(time * 7 + (u.id || 0))) * 1.2;
     const y = u.y - bob;
     const troop = u.troop || (u.owner && u.owner.spec) || 'nangdo';
-    const spr = sprite('unitPx', u.kind === 'hero' ? u.heroId : u.kind === 'reinf' ? 'reinf' : troop);
+    const spr = sprite('unitPx', u.kind === 'hero' ? u.heroId : u.kind === 'reinf' && !u.band ? 'reinf' : troop);
     const k = u.kind === 'hero' ? HERO_K : 1, foot = y + r * 0.9;
     const top = spr ? foot - spr.h * k : y - r; // 머리 위(체력 막대를 놓는 높이)
     if (!icon) shadow(c, u.x, u.y + r * 0.9, spr ? r * k : r);
     if (u.kind === 'hero') {
       const col = u.color, dark = shade(col, -70);
       if (u.armorBuff > 0) { c.strokeStyle = 'rgba(110,220,140,.9)'; c.lineWidth = 3; heroRing(c, x, y, r, 7, spr); c.stroke(); }
+      if (u.undying || u.might > 1 || u.leech) { c.strokeStyle = u.undying ? 'rgba(255,255,255,.95)' : u.leech ? 'rgba(200,120,255,.9)' : 'rgba(255,110,80,.95)'; c.lineWidth = 3; heroRing(c, x, y, r, 5 + Math.sin(time * 8) * 1.5, spr); c.stroke(); }
       if (u.haste > 1) { c.strokeStyle = 'rgba(255,230,90,.9)'; c.lineWidth = 2; c.setLineDash([4, 4]); heroRing(c, x, y, r, 11, spr); c.stroke(); c.setLineDash([]); }
       if (spr) drawSprite(c, spr, x, foot, face, k);
       else {
@@ -551,7 +569,7 @@
     }
     }
     if (icon) return;
-    if (u.armorBuff > 0) { c.strokeStyle = 'rgba(110,220,140,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r + 4, 0, TAU); c.stroke(); }
+    if (u.armorBuff > 0 || u.might > 1) { c.strokeStyle = u.might > 1 ? 'rgba(255,110,80,.9)' : 'rgba(110,220,140,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r + 4, 0, TAU); c.stroke(); }
     if (u.hp < u.hpMax) hpbar(c, x - r, top - 9, r * 2, u.hp / u.hpMax, 3);
   }
 
@@ -675,10 +693,12 @@
       fx.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, size: size * (0.6 + Math.random() * 0.8), life, t: 0, color });
     }
   };
-  R.ring = function (x, y, r, color, life, width, fill) { fx.rings.push({ x, y, r, color, life: life || 0.4, t: 0, width: width || 3, fill: !!fill }); };
+  R.ring = function (x, y, r, color, life, width, fill) { fx.rings.push({ x, y, r, color, life: life || 0.4, t: 0, width: width || 3, fill: fill === true ? 1 : fill || 0 }); };
+  // 문양을 크게 띄웠다가 지운다(영웅 기술)
+  R.stamp = function (img, x, y, size, life) { fx.stamps.push({ img, x, y, size, life: life || 0.8, t: 0 }); };
   R.beam = function (pts, color, life, width, jag) { fx.beams.push({ pts, color, life: life || 0.18, t: 0, width: width || 2, jag: !!jag }); };
   R.float = function (x, y, text, color, size, life) { if (fx.floats.length > 80) fx.floats.shift(); fx.floats.push({ x, y, text: String(text), color: color || '#fff', size: size || 12, life: life || 0.8, t: 0 }); };
-  R.clearFx = function () { fx.parts.length = fx.rings.length = fx.beams.length = fx.floats.length = 0; shakeAmt = 0; };
+  R.clearFx = function () { fx.stamps.length = fx.parts.length = fx.rings.length = fx.beams.length = fx.floats.length = 0; shakeAmt = 0; };
   R.shake = function (a) { shakeAmt = Math.max(shakeAmt, a); };
   function updateFx(dt) {
     for (const p of fx.parts) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
@@ -688,13 +708,15 @@
     for (const b of fx.beams) b.t += dt;
     fx.beams = fx.beams.filter((b) => b.t < b.life);
     for (const f of fx.floats) { f.t += dt; f.y -= 18 * dt; }
+    for (const m of fx.stamps) m.t += dt;
+    fx.stamps = fx.stamps.filter((m) => m.t < m.life);
     fx.floats = fx.floats.filter((f) => f.t < f.life);
   }
   function drawFx(c) {
     for (const r of fx.rings) {
       const q = r.t / r.life, a = 1 - q;
       c.globalAlpha = a;
-      if (r.fill) { c.fillStyle = r.color; c.beginPath(); c.arc(r.x, r.y, r.r * (0.3 + 0.7 * q), 0, TAU); c.fill(); }
+      if (r.fill) { c.globalAlpha = a * r.fill; c.fillStyle = r.color; c.beginPath(); c.arc(r.x, r.y, r.r * (0.3 + 0.7 * q), 0, TAU); c.fill(); c.globalAlpha = a; }
       c.strokeStyle = r.color; c.lineWidth = r.width; c.beginPath(); c.arc(r.x, r.y, r.r * (0.3 + 0.7 * q), 0, TAU); c.stroke();
     }
     c.globalAlpha = 1;
@@ -711,6 +733,11 @@
     }
     c.globalAlpha = 1;
     for (const p of fx.parts) { const a = Math.max(0, 1 - p.t / p.life); c.globalAlpha = a; c.fillStyle = p.color; c.beginPath(); c.arc(p.x, p.y, p.size * (0.4 + 0.6 * a), 0, TAU); c.fill(); }
+    for (const m of fx.stamps) { // 빠르게 커졌다가 천천히 사라진다
+      const q = m.t / m.life, s = m.size * (q < 0.2 ? 0.5 + q * 3 : 1.1 + (q - 0.2) * 0.15);
+      c.globalAlpha = q < 0.35 ? 0.95 : 0.95 * (1 - (q - 0.35) / 0.65);
+      c.save(); c.shadowColor = 'rgba(0,0,0,.75)'; c.shadowBlur = 8; c.drawImage(m.img, m.x - s / 2, m.y - s / 2, s, s); c.restore();
+    }
     c.globalAlpha = 1;
     c.textAlign = 'center';
     for (const f of fx.floats) {
@@ -740,6 +767,34 @@
   function flag(c, x, y, col) {
     c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y + 6); c.lineTo(x, y - 14); c.stroke();
     c.fillStyle = col; tri(c, x, y - 14, x + 12, y - 10, x, y - 6);
+  }
+
+  // 바닥에 남는 기술: 화살비·영토·순수비
+  function drawZone(c, z, time) {
+    const left = z.dur - z.t, a = Math.min(1, left / 0.6, z.t / 0.25 + 0.2);
+    c.save(); c.globalAlpha = a;
+    if (z.kind === 'rain') {
+      c.fillStyle = 'rgba(126,217,87,.13)'; c.strokeStyle = 'rgba(190,240,150,.7)'; c.lineWidth = 1.5; c.setLineDash([4, 6]);
+      c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.fill(); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = '#f4f7fb'; c.lineWidth = 1.8;
+      for (let i = 0; i < 16; i++) { // 화살은 저마다 다른 때 다른 자리에 떨어진다
+        const f = (time * 2.2 + i * 0.37) % 1, n = Math.floor(time * 2.2 + i * 0.37), an = (i * 2.39 + n * 1.7) % TAU, rr = z.r * Math.sqrt(((i * 7 + n * 5) % 16) / 16), px = z.x + Math.cos(an) * rr, py = z.y + Math.sin(an) * rr - (1 - f) * 70;
+        c.globalAlpha = a * Math.min(1, f * 2); c.beginPath(); c.moveTo(px + 4, py - 13); c.lineTo(px, py); c.stroke();
+      }
+    } else if (z.kind === 'land') {
+      c.fillStyle = 'rgba(217,196,106,.16)'; c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(240,220,140,.85)'; c.lineWidth = 2.5; c.setLineDash([10, 7]); c.lineDashOffset = -time * 14; c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+      for (let i = 0; i < 4; i++) { const an = Math.PI / 4 + (i * Math.PI) / 2, fx = z.x + Math.cos(an) * z.r, fy = z.y + Math.sin(an) * z.r; flag(c, fx, fy, '#d9c46a'); }
+    } else {
+      c.strokeStyle = 'rgba(217,196,106,' + (0.35 + Math.sin(time * 4) * 0.15) + ')'; c.lineWidth = 2; c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.stroke();
+      const sx = z.x - 30; // 비석은 영웅 곁에 선다
+      shadow(c, sx, z.y + 13, 13);
+      c.fillStyle = '#6f7680'; rrect(c, sx - 13, z.y + 6, 26, 8, 2); c.fill();
+      c.fillStyle = '#a4abb5'; rrect(c, sx - 9, z.y - 24, 18, 32, 3); c.fill();
+      c.fillStyle = '#c6ccd4'; rrect(c, sx - 11, z.y - 29, 22, 7, 3); c.fill();
+      c.fillStyle = '#5b626d'; for (let i = 0; i < 4; i++) for (const s of [-4, 1]) c.fillRect(sx + s, z.y - 18 + i * 6, 3, 3.6);
+    }
+    c.restore();
   }
 
   R.draw = function (g, ui, dt) {
@@ -784,9 +839,11 @@
     if (ui.sel && ui.sel.kind === 'tower') {
       const t = ui.sel.ref;
       c.fillStyle = 'rgba(74,163,255,.09)'; c.strokeStyle = 'rgba(120,190,255,.75)'; c.lineWidth = 1.5;
-      c.beginPath(); c.arc(t.x, t.y, t.s.range, 0, TAU); c.fill(); c.stroke();
+      c.beginPath(); c.arc(t.x, t.y, g.rangeOf(t), 0, TAU); c.fill(); c.stroke();
       if (t.kind === 'barracks') flag(c, t.rally.x, t.rally.y, '#6bd38a');
     }
+
+    for (const z of g.zones) drawZone(c, z, time);
 
     // 탑·병사·적을 아래쪽에 있는 것이 앞에 오도록 정렬해서 그린다
     const list = [];
@@ -814,6 +871,7 @@
     // 투사체
     for (const p of g.projectiles) {
       if (p.kind === 'arrow') { const a = p.ang || 0; c.strokeStyle = '#f4f7fb'; c.lineWidth = 2; c.beginPath(); c.moveTo(p.x - Math.cos(a) * 7, p.y - Math.sin(a) * 7); c.lineTo(p.x + Math.cos(a) * 4, p.y + Math.sin(a) * 4); c.stroke(); }
+      else if (p.kind === 'knife') { const a = (p.ang || 0) + time * 26; c.strokeStyle = '#f4f7fb'; c.lineWidth = 3; c.beginPath(); c.moveTo(p.x - Math.cos(a) * 7, p.y - Math.sin(a) * 7); c.lineTo(p.x + Math.cos(a) * 7, p.y + Math.sin(a) * 7); c.stroke(); c.fillStyle = p.color; c.beginPath(); c.arc(p.x - Math.cos(a) * 6, p.y - Math.sin(a) * 6, 2.6, 0, TAU); c.fill(); }
       else if (p.kind === 'bolt') { c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(p.x, p.y, 7, 0, TAU); c.fill(); c.fillStyle = p.color; c.beginPath(); c.arc(p.x, p.y, 4.2, 0, TAU); c.fill(); }
       else { c.fillStyle = '#8d939c'; c.beginPath(); c.arc(p.x, p.y, 5, 0, TAU); c.fill(); c.strokeStyle = '#4b515a'; c.lineWidth = 1.5; c.stroke(); }
     }
@@ -834,7 +892,17 @@
         c.setLineDash([6, 6]); c.strokeStyle = h.color; c.lineWidth = 1.5; c.beginPath(); c.arc(h.x, h.y, d.range, 0, TAU); c.stroke(); c.setLineDash([]);
         let ax = pt.x, ay = pt.y; const dx = ax - h.x, dy = ay - h.y, dd = Math.hypot(dx, dy) || 1;
         if (dd > d.range) { ax = h.x + (dx / dd) * d.range; ay = h.y + (dy / dd) * d.range; }
-        c.fillStyle = 'rgba(255,255,255,.16)'; c.strokeStyle = h.color; c.lineWidth = 2; c.beginPath(); c.arc(ax, ay, d.radius, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,.16)'; c.strokeStyle = h.color; c.lineWidth = 2;
+        if (d.kind === 'line') { // 내달릴 길: 누른 쪽으로 늘 끝까지 간다
+          c.save(); c.translate(h.x, h.y); c.rotate(Math.atan2(dy, dx)); rrect(c, 0, -d.width / 2, d.range, d.width, 8); c.fill(); c.stroke();
+          c.fillStyle = h.color; tri(c, d.range - 4, -12, d.range - 4, 12, d.range + 14, 0); c.restore();
+        } else if (d.kind === 'barrage' || d.kind === 'dragon') { // 길을 따라 이어지는 자리
+          const n = g.nearestPath(ax, ay), back = d.kind === 'dragon' ? d.len : ((d.n - 1) / 2) * d.spread, fore = d.kind === 'dragon' ? 0 : back;
+          c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = d.radius * 1.5; c.strokeStyle = 'rgba(255,255,255,.18)'; c.beginPath();
+          for (let q = Math.max(0, n.d - back), i = 0; ; q += 14, i++) { const at = Math.min(q, n.d + fore, n.path.total), p = n.path.pos(at); if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); if (at < q || q >= n.d + fore) break; }
+          c.stroke(); c.lineCap = 'butt';
+          c.strokeStyle = h.color; c.lineWidth = 2; c.beginPath(); c.arc(n.x, n.y, 16, 0, TAU); c.stroke();
+        } else { c.beginPath(); c.arc(ax, ay, d.radius, 0, TAU); c.fill(); c.stroke(); }
       } else if (arm.kind === 'rally' && arm.tower) {
         const t = arm.tower, n = g.nearestPath(pt.x, pt.y);
         const ok = PK.dist(t.x, t.y, n.x, n.y) <= t.s.range + 14;

@@ -10,11 +10,12 @@
 
   /* ── 적 ─────────────────────────────────────────────────── */
   class Enemy {
-    constructor(g, typeId, path, d0) {
+    constructor(g, typeId, path, d0, capt) {
       const t = PK.ENEMIES[typeId];
       this.id = g.nextId++;
       this.type = typeId; this.t = t; this.path = path; this.d = d0 || 0;
       this.hm = (g.stage.hpMul || 1) * (g.stage.hpTune || 1) * g.diff.hp * (t.boss ? g.stage.bossMul || 1 : 1);
+      if (capt) this.hm *= capt.hp;
       this.hpMax = Math.max(1, Math.round(t.hp * this.hm)); this.hp = this.hpMax;
       this.armor = t.armor || 0; this.mr = t.mr || 0; this.speed = t.speed; this.r = t.r || 10;
       this.flying = !!t.flying; this.boss = !!t.boss; this.unblockable = !!(t.unblockable || t.flying);
@@ -22,8 +23,13 @@
       this.dmgMin = t.dmg ? t.dmg[0] : 0; this.dmgMax = t.dmg ? t.dmg[1] : 0; this.cd = t.cd || 1; this.atkT = 0.3;
       this.bounty = PK.bountyOf(g.stage, typeId);
       this.lifeCost = t.lives || 1;
+      this.captain = capt || null; this.name = capt ? capt.name : t.name;
+      if (capt) { // 선봉장: 같은 병과의 병사보다 크고 튼튼하다(data-duel.js 의 CAPTAIN)
+        const C = PK.CAPTAIN;
+        this.r *= C.r; this.dmgMul *= C.dmg; this.speed = Math.min(C.speed, this.speed * 0.9); this.bounty = Math.round(this.bounty * capt.hp * C.bounty); this.lifeCost = C.lives;
+      }
       this.dead = false; this.leaked = false; this.blockedBy = null;
-      this.slowF = 1; this.slowT = 0; this.stunT = 0; this.dotDps = 0; this.dotT = 0; this.dotSrc = null; this.vulnF = 0; this.vulnT = 0;
+      this.slowF = 1; this.slowT = 0; this.stunT = 0; this.dotDps = 0; this.dotT = 0; this.dotSrc = null; this.vulnF = 0; this.vulnT = 0; this.fearT = 0; this.dotSpread = 0; this.weakF = 1; this.weakT = 0;
       this.ab = { heal: t.heal ? t.heal.every : 0, summon: t.summon ? t.summon.every * 0.6 : 0, silence: t.silence ? t.silence.every * 0.5 : 0 };
       this.spawned = 0; this.phaseIdx = 0; this.enraged = false;
       const p = path.pos(this.d);
@@ -37,6 +43,7 @@
         if (this.dead) return;
       }
       if (this.vulnT > 0) this.vulnT -= dt;
+      if (this.weakT > 0) this.weakT -= dt;
       if (t.regen && this.hp < this.hpMax) this.hp = Math.min(this.hpMax, this.hp + t.regen * this.hm * dt);
       if (t.heal) { this.ab.heal -= dt; if (this.ab.heal <= 0) { this.ab.heal = t.heal.every; g.healAura(this); } }
       if (t.summon && this.spawned < (t.summon.max || 99)) {
@@ -52,6 +59,11 @@
       }
       if (t.enrage && !this.enraged && this.hp / this.hpMax <= t.enrage.below) { this.enraged = true; g.ev('enrage', { x: this.x, y: this.y }); }
       if (this.stunT > 0) { this.stunT -= dt; return; }
+      if (this.fearT > 0) { // 겁에 질려 왔던 길로 달아난다
+        this.fearT -= dt;
+        this.moveTo(Math.max(0, this.d - this.speed * dt));
+        return;
+      }
       if (this.slowT > 0) { this.slowT -= dt; if (this.slowT <= 0) this.slowF = 1; }
       const b = this.blockedBy;
       if (b) {
@@ -60,7 +72,7 @@
           this.atkT -= dt;
           if (this.atkT <= 0 && this.dmgMax > 0) {
             this.atkT = this.cd;
-            const dmg = g.rand(this.dmgMin, this.dmgMax) * this.dmgMul;
+            const dmg = g.rand(this.dmgMin, this.dmgMax) * this.dmgMul * (this.weakT > 0 ? this.weakF : 1);
             if (this.boss) {
               // 보스는 주변의 병사를 한꺼번에 벤다(병사로 무한정 붙잡아 둘 수 없다)
               for (const u of g.units) if (!u.dead && dist(this.x, this.y, u.x, u.y) <= this.r + 34) g.damageUnit(u, dmg, this);
@@ -72,11 +84,13 @@
       }
       let sp = this.speed * this.slowF;
       if (this.enraged) sp *= t.enrage.speed;
-      this.d += sp * dt;
-      const p = this.path.pos(this.d);
+      this.moveTo(this.d + sp * dt);
+      if (this.d >= this.path.total) this.leaked = true;
+    }
+    moveTo(d) {
+      const p = this.path.pos((this.d = d));
       if (p.x !== this.x) this.face = p.x > this.x ? 1 : -1;
       this.x = p.x; this.y = p.y;
-      if (this.d >= this.path.total) this.leaked = true;
     }
   }
 
@@ -130,7 +144,7 @@
           const u = this.soldiers[i];
           if (!u || u.dead) {
             if (this.respT[i] == null) this.respT[i] = this.s.respawn;
-            this.respT[i] -= dt;
+            this.respT[i] -= dt * g.lead('respawn');
             if (this.respT[i] <= 0) { this.respT[i] = null; this.spawnSoldier(i); }
           }
         }
@@ -140,7 +154,7 @@
       if (this.silT > 0) { this.silT -= dt; return; }
       this.cdT -= dt / this.cdMul;
       if (this.cdT > 0) return;
-      const tg = g.pickTarget(this.x, this.y, this.s.range, this.s.air, this.s.target);
+      const tg = g.pickTarget(this.x, this.y, g.rangeOf(this), this.s.air, this.s.target);
       if (!tg) { this.cdT = 0.1; return; }
       this.aim = Math.atan2(tg.y - this.y, tg.x - this.x);
       this.cdT = this.s.cd; this.fireT = 0.16;
@@ -165,7 +179,7 @@
       this.gold = stage.gold + this.mods.startGold;
       this.lives = stage.lives; this.livesMax = stage.lives;
       this.time = 0; this.nextId = 1;
-      this.enemies = []; this.spawnBuf = []; this.towers = []; this.units = []; this.projectiles = []; this.delayed = []; this.events = [];
+      this.enemies = []; this.spawnBuf = []; this.towers = []; this.units = []; this.projectiles = []; this.delayed = []; this.zones = []; this.events = [];
       this.waveIndex = -1; this.spawnQueue = []; this.phase = 'prep'; this.nextWaveT = 0;
       this.over = false; this.won = false;
       this.stats = { kills: 0, earned: 0, spent: 0, leaked: 0, bonus: 0 };
@@ -174,7 +188,7 @@
       this.spells = {};
       for (const id of PK.SPELL_ORDER) this.spells[id] = { id, enabled: !!this.caps.spells[id], cd: PK.SPELLS[id].cd * this.mods.spellCd, cdT: 0 };
       // 출전한 영웅들(셋까지). 전장에는 hero 한 명만 서고, 나머지는 밖에서 쉬다가 교대한다
-      this.hero = null; this.party = []; this.swapT = 0; this.enterT = 0;
+      this.hero = null; this.party = []; this.swapT = 0; this.enterT = 0; this.bountyT = 0; this.bountyMul = 1;
       const team = opts.party || (opts.hero ? [opts.hero] : []);
       if (this.caps.hero && team.length) {
         const ids = team.map((p) => p.id);
@@ -208,6 +222,9 @@
       const b = spec ? PK.SPECS[spec] : PK.TOWERS[type].tiers[tier];
       return Math.round(b.cost * this.mods[type].cost);
     }
+    // 지휘 효과: 전장에 서 있는 영웅 한 명이 아군에게 주는 배율(data-meta.js 의 lead). 쓰러지면 사라진다
+    lead(k, of) { const h = this.hero, L = h && !h.dead ? h.lead : null; return L && L.k === k && (!L.of || L.of === of) ? L.v : 1; }
+    rangeOf(t) { return t.kind === 'barracks' ? t.s.range : t.s.range * this.lead('range', t.type); }
     canBuild(type) { return this.caps.towers[type] > 0; }
     build(spot, type) {
       if (this.over || !spot || spot.tower || !this.canBuild(type)) return null;
@@ -278,8 +295,9 @@
         hpMax: o.hp, hp: o.hp, armor: o.armor || 0, dmgMin: o.dmg[0], dmgMax: o.dmg[1], cd: o.cd || 1, atkT: 0.2,
         speed: o.speed || 80, aggro: o.aggro || 62, enemy: null, dead: false, idleT: 0, regen: o.regen || 0,
         owner: o.owner || null, expire: o.expire || 0, ranged: o.ranged || null, rT: 0.3,
-        armorBuff: 0, haste: 1, buffT: 0, color: o.color || '#7fb2ff', face: 1, swingT: 0 };
+        armorBuff: 0, haste: 1, might: 1, multi: 1, leech: 0, undying: false, buffT: 0, color: o.color || '#7fb2ff', face: 1, swingT: 0 };
     }
+    clearBuff(u) { u.armorBuff = 0; u.haste = 1; u.might = 1; u.multi = 1; u.leech = 0; u.undying = false; u.buffT = 0; }
     release(u) {
       if (u.enemy) { if (u.enemy.blockedBy === u) u.enemy.blockedBy = null; u.enemy = null; }
     }
@@ -291,7 +309,7 @@
         dmg: [b.dmg[0] * m, b.dmg[1] * m], cd: b.cd, speed: b.speed, aggro: b.aggro, regen: 0, color: H.color,
         ranged: b.ranged ? { range: b.ranged.range, dmgMin: b.ranged.dmg[0] * m, dmgMax: b.ranged.dmg[1] * m, cd: b.ranged.cd, dmgType: b.ranged.type,
           splash: b.ranged.splash || 0, ps: b.ranged.ps, air: true, proj: b.ranged.type === 'magic' ? 'bolt' : 'arrow', fx: null, pierce: 0, crit: null } : null });
-      u.heroId = id; u.level = level; u.respT = 0; u.bond = bond || 1;
+      u.heroId = id; u.level = level; u.respT = 0; u.bond = bond || 1; u.lead = H.lead || null;
       // 태세: 돌격(charge)이면 적을 찾아다니고, 수비(hold)면 정한 자리를 지킨다. home = 할 일이 없을 때 돌아갈 자리
       u.home = { x: st.x, y: st.y }; u.stance = 'charge'; u.tired = false;
       u.skills = H.skills.map((sk) => ({ def: sk, cdT: 0, unlocked: level >= sk.lvl }));
@@ -311,7 +329,7 @@
       u.x = clamp(at.x, 12, PK.W - 12); u.y = clamp(at.y, 12, PK.H - 12);
       u.home = { x: h.home.x, y: h.home.y }; u.stance = h.stance; u.tired = false; u.prey = null;
       u.rally = u.stance === 'hold' ? { x: u.home.x, y: u.home.y } : { x: u.x, y: u.y };
-      u.enemy = null; u.idleT = 0; u.atkT = 0.2; u.rT = 0.2; u.armorBuff = 0; u.haste = 1; u.buffT = 0;
+      u.enemy = null; u.idleT = 0; u.atkT = 0.2; u.rT = 0.2; this.clearBuff(u);
       this.units.push(u); this.hero = u;
       this.swapT = PK.HERO_SWAP; this.enterT = 0;
       this.ev('swap', { x: u.x, y: u.y, from: h.heroId, to: u.heroId, color: u.color });
@@ -363,7 +381,7 @@
         const dd = dist(h.x, h.y, e.x, e.y), left = e.path.total - e.d;
         if (!h.ranged && dd / h.speed > left / Math.max(1, e.speed * e.slowF)) continue;
         let v = left + dd * 0.5;
-        if (e.boss) v += 5000;
+        if (e.boss || e.captain) v += e.boss ? 5000 : 900;
         if (!h.ranged && e.blockedBy && e.blockedBy !== h && !e.blockedBy.dead) v += 260;
         if (e === h.enemy || e === h.prey) v -= 70;
         if (v < bv) { bv = v; best = e; }
@@ -395,39 +413,14 @@
       const to = e || h.home;
       h.rally.x = to.x; h.rally.y = to.y;
     }
+    // 기술마다 하는 일은 skills.js 에 있다
     heroSkill(i, x, y) {
       const h = this.hero;
       if (!h || h.dead || this.over) return false;
       const s = h.skills[i];
       if (!s || !s.unlocked || s.cdT > 0) return false;
       const d = s.def, km = PK.heroSkillMul(h.level) * this.mods.hero.power * h.bond;
-      if (d.kind === 'aoe') {
-        let cx = h.x, cy = h.y;
-        if (!d.self) {
-          const dx = x - h.x, dy = y - h.y, dd = Math.hypot(dx, dy) || 1;
-          cx = x; cy = y;
-          if (dd > d.range) { cx = h.x + (dx / dd) * d.range; cy = h.y + (dy / dd) * d.range; }
-        }
-        const fx = {};
-        if (d.stun) fx.stun = d.stun;
-        if (d.slow) fx.slow = d.slow;
-        if (d.poison) fx.poison = { dps: d.poison.dps * km, dur: d.poison.dur };
-        const P = { dmg: this.rand(d.dmg[0], d.dmg[1]) * km, type: d.type, fx: Object.keys(fx).length ? fx : null, src: h, pierce: 0 };
-        this.splashAt(cx, cy, d.radius, P, false);
-        this.ev('skill', { id: d.id, x: cx, y: cy, r: d.radius, color: h.color });
-      } else if (d.kind === 'guard') {
-        h.hp = Math.min(h.hpMax, h.hp + h.hpMax * d.heal);
-        h.armorBuff = d.armor; h.buffT = d.dur;
-        for (const u of this.units) {
-          if (u === h || u.dead || dist(h.x, h.y, u.x, u.y) > d.radius) continue;
-          u.hp = Math.min(u.hpMax, u.hp + u.hpMax * d.allyHeal);
-          u.armorBuff = d.armor; u.buffT = d.dur;
-        }
-        this.ev('skill', { id: d.id, x: h.x, y: h.y, r: d.radius, color: '#6bd38a' });
-      } else if (d.kind === 'haste') {
-        h.haste = d.mul; h.buffT = d.dur;
-        this.ev('skill', { id: d.id, x: h.x, y: h.y, r: 40, color: h.color });
-      }
+      if (PK.SKILL_DO[d.kind](this, h, d, km, x, y) === false) return false; // 쓸 상대가 없다
       s.cdT = d.cd;
       return true;
     }
@@ -437,12 +430,12 @@
      *   한 영웅은 같은 적장에게 한 번만 청할 수 있고, 어느 영웅이든 이기고 나면 그 적장과는 더 겨루지 않는다. */
     canDuel(e) {
       const h = this.hero;
-      return !!(h && !h.dead && !this.over && !this.duel && e && e.boss && !e.dead && !e.leaked && !e.duelWon && !(e.duels && e.duels[h.heroId] != null) && this.enemies.indexOf(e) >= 0);
+      return !!(h && !h.dead && !this.over && !this.duel && e && (e.boss || e.captain) && !e.dead && !e.leaked && !e.duelWon && !(e.duels && e.duels[h.heroId] != null) && this.enemies.indexOf(e) >= 0);
     }
     duelTargets() { return this.enemies.filter((e) => this.canDuel(e)); }
     duelStart(e) {
       if (!this.canDuel(e)) return null;
-      const h = this.hero, D = PK.DUEL, lines = PK.duelLines(h.heroId, e.type);
+      const h = this.hero, D = PK.DUEL, lines = PK.duelLines(h.heroId, e.type, e.captain);
       const mul = (D.limitMul[this.diffId] || 1) * (D.worldMul[this.stage.world - 1] || 1);
       this.duel = { boss: e, hero: h, lines, rival: !!lines.rival, round: 0, wins: 0, cur: null, limits: D.limit.map((v) => v * mul), log: [] };
       return this.duel;
@@ -467,17 +460,26 @@
       if (ok) d.wins++;
       return r;
     }
+    // 지금까지 이긴 합으로 적장이 잃을 체력(최대 체력의 몫). 선봉장은 지면 바로 쓰러진다
+    duelCut() {
+      const d = this.duel, D = PK.DUEL;
+      return (d.boss.captain ? D.captain.dmg : D.dmg)[d.wins] + (d.wins >= D.winAt && d.rival ? D.rivalDmg : 0);
+    }
     duelEnd() {
       const d = this.duel, D = PK.DUEL;
       if (!d || d.round < D.rounds) return null;
       const e = d.boss, h = d.hero, won = d.wins >= D.winAt;
-      const cut = Math.round(e.hpMax * (D.dmg[d.wins] + (won && d.rival ? D.rivalDmg : 0)));
+      const cut = Math.round(e.hpMax * this.duelCut());
       this.duel = null;
       (e.duels = e.duels || {})[h.heroId] = d.wins;
       const out = { won, wins: d.wins, cut, rival: d.rival, killed: false, fell: false, boss: e.type, heroId: h.heroId };
-      if (won) { e.duelWon = true; e.stunT = Math.max(e.stunT, D.stun); this.stats.duels = (this.stats.duels || 0) + 1; (this.duelsWon = this.duelsWon || []).push({ boss: e.type, hero: h.heroId }); }
-      this.ev('duel', { won, wins: d.wins, cut, x: e.x, y: e.y, r: e.r, hx: h.x, hy: h.y, color: h.color, boss: e.type });
+      if (won) { e.duelWon = true; e.stunT = Math.max(e.stunT, D.stun); this.stats.duels = (this.stats.duels || 0) + 1; (this.duelsWon = this.duelsWon || []).push({ boss: e.captain ? 'captain' : e.type, hero: h.heroId, name: e.name, xp: e.captain ? D.captain.xp : D.xp }); }
+      const tell = () => this.ev('duel', { won, wins: d.wins, cut, x: e.x, y: e.y, r: e.r, hx: h.x, hy: h.y, color: h.color, name: e.name, captain: !!e.captain });
+      if (!e.captain) tell(); // 적장은 쓰러졌다는 알림이, 선봉장은 일기토에서 이겼다는 알림이 마지막에 남는다
+      // 대장을 잃은 적군은 잠시 넋을 잃는다
+      if (won && e.captain) for (const o of this.enemies) if (o !== e && !o.dead && !o.boss) o.stunT = Math.max(o.stunT, D.captain.stun);
       if (cut) { e.hp -= cut; if (e.hp <= 0) { this.kill(e, h); out.killed = true; } }
+      if (e.captain) tell();
       if (d.wins === 0) { h.armorBuff = 0; this.damageUnit(h, h.hpMax * 99, e); out.fell = true; }
       else if (!won) h.hp = Math.max(1, h.hp - h.hpMax * D.hurt);
       return out;
@@ -511,7 +513,7 @@
     startWave() {
       this.waveIndex++;
       const w = this.waves[this.waveIndex], t0 = this.time;
-      for (const g of w.groups) for (let i = 0; i < g.count; i++) this.spawnQueue.push({ at: t0 + g.delay + i * g.gap, type: g.type, path: g.path });
+      for (const g of w.groups) for (let i = 0; i < g.count; i++) this.spawnQueue.push({ at: t0 + g.delay + i * g.gap, type: g.type, path: g.path, captain: g.captain });
       this.spawnQueue.sort((a, b) => a.at - b.at);
       this.phase = 'spawning';
       this.ev('wave', { n: this.waveIndex + 1, total: this.waves.length, boss: w.theme === 'B', last: this.waveIndex === this.waves.length - 1 });
@@ -529,11 +531,11 @@
       }
       return false;
     }
-    spawnEnemy(type, path, d0) {
-      const e = new Enemy(this, type, path, d0);
+    spawnEnemy(type, path, d0, capt) {
+      const e = new Enemy(this, type, path, d0, capt);
       this.spawnBuf.push(e);
       if (!this.seen[type]) { this.seen[type] = true; this.ev('newEnemy', { type }); }
-      if (e.boss) this.ev('bossIn', { type });
+      if (e.boss || capt) this.ev('bossIn', { type, captain: capt || null });
       return e;
     }
 
@@ -573,7 +575,7 @@
       return best;
     }
     fire(src, tg, s) {
-      let dmg = this.rand(s.dmgMin, s.dmgMax), crit = false;
+      let dmg = this.rand(s.dmgMin, s.dmgMax) * (src.spot ? this.lead('dmg', src.type) : src.might), crit = false;
       if (s.crit && this.rnd() < s.crit.chance) { dmg *= s.crit.mul; crit = true; }
       const P = { dmg, type: s.dmgType, splash: s.splash, fx: s.fx, src, crit, air: s.air, pierce: s.pierce || 0 };
       const color = src.color;
@@ -608,7 +610,9 @@
     }
     hitEnemy(e, P) {
       if (e.dead) return;
+      const hp = e.hp;
       this.damage(e, P.dmg, P.type, P.src, false, P.pierce, P.crit);
+      if (P.pct && !e.dead) this.damage(e, hp * P.pct * (e.boss ? 0.25 : e.captain ? 0.5 : 1), 'true', P.src, true); // 남은 체력에 비례하는 피해
       if (P.fx && !e.dead) this.applyFx(e, P.fx, P.src);
     }
     splashAt(x, y, r, P, groundOnly) {
@@ -624,12 +628,24 @@
         if (e.slowT <= 0 || f < e.slowF) e.slowF = f;
         e.slowT = Math.max(e.slowT, fx.slow.dur);
       }
-      if (fx.poison) { e.dotDps = e.dotT > 0 ? Math.max(e.dotDps, fx.poison.dps) : fx.poison.dps; e.dotT = fx.poison.dur; e.dotSrc = src; }
+      if (fx.poison) { e.dotDps = e.dotT > 0 ? Math.max(e.dotDps, fx.poison.dps) : fx.poison.dps; e.dotT = fx.poison.dur; e.dotSrc = src; e.dotSpread = fx.poison.spread || 0; }
       if (fx.stun) {
         if (e.boss) { e.slowF = Math.min(e.slowF, 0.6); e.slowT = Math.max(e.slowT, fx.stun); }
         else e.stunT = Math.max(e.stunT, fx.stun);
       }
+      if (fx.weak) { e.weakF = fx.weak.f; e.weakT = fx.weak.dur; }
       if (fx.vuln) { e.vulnF = fx.vuln.f; e.vulnT = fx.vuln.dur; }
+    }
+    // 길을 따라 뒤로 밀어낸다. 적장은 거의 밀리지 않는다
+    pushBack(e, px) {
+      if (e.blockedBy) this.release(e.blockedBy);
+      e.moveTo(Math.max(0, e.d - px * (e.boss ? 0.25 : e.captain ? 0.5 : 1)));
+    }
+    // 겁을 준다. 적장은 달아나지 않고 주춤하기만 한다
+    scare(e, dur) {
+      if (e.boss) { this.applyFx(e, { slow: { f: 0.4, dur } }, null); return; }
+      if (e.blockedBy) this.release(e.blockedBy);
+      e.fearT = Math.max(e.fearT, e.captain ? dur * 0.5 : dur);
     }
     damage(e, amount, type, src, silent, pierce, crit) {
       if (e.dead) return 0;
@@ -637,6 +653,8 @@
       if (type === 'physical') d *= 1 - e.armor;
       else if (type === 'magic') d *= 1 - e.mr * (1 - (pierce || 0));
       if (e.vulnT > 0) d *= 1 + e.vulnF;
+      if (e.boss || e.captain) d *= this.lead('boss');
+      if (e.flying && src && src.spot) d *= this.lead('air');
       e.hp -= d;
       if (!silent) this.ev('hit', { x: e.x, y: e.y - e.r, v: d, crit: !!crit, weak: (type === 'physical' && e.armor >= 0.5) || (type === 'magic' && e.mr >= 0.5), kind: type });
       if (e.hp <= 0) this.kill(e, src);
@@ -644,8 +662,14 @@
     }
     kill(e, src) {
       e.dead = true; e.hp = 0;
-      this.gold += e.bounty; this.stats.earned += e.bounty; this.stats.kills++;
-      this.ev('kill', { x: e.x, y: e.y, type: e.type, bounty: e.bounty, boss: e.boss, color: e.t.color, r: e.r });
+      const pay = Math.round(e.bounty * (this.bountyT > 0 ? this.bountyMul : 1) * this.lead('gold') + (this.lead('gold') > 1 ? this.rnd() - 0.5 : 0)); // 작은 현상금도 몫만큼 오르게 끝수는 운에 맡긴다
+      this.gold += pay; this.stats.earned += pay; this.stats.kills++;
+      this.ev('kill', { x: e.x, y: e.y, type: e.type, bounty: pay, boss: e.boss, captain: !!e.captain, name: e.name, color: e.t.color, r: e.r });
+      // 불붙은 채 쓰러지면 가까운 적에게 불이 옮겨붙는다
+      if (e.dotSpread && e.dotT > 0) {
+        for (const o of this.enemies) if (o !== e && !o.dead && !o.leaked && dist(e.x, e.y, o.x, o.y) <= e.dotSpread + o.r) this.applyFx(o, { poison: { dps: e.dotDps, dur: 4, spread: e.dotSpread } }, e.dotSrc);
+        this.ev('spread', { x: e.x, y: e.y, r: e.dotSpread });
+      }
       const t = e.t;
       if (t.split) for (let i = 0; i < t.split.n; i++) this.spawnEnemy(t.split.type, e.path, Math.max(0, e.d - 12 + i * 12));
       if (t.explode) {
@@ -655,7 +679,9 @@
     }
     damageUnit(u, amount, src) {
       if (u.dead) return;
+      if (u.kind !== 'hero') amount *= this.lead('guard') * (u.kind === 'reinf' ? this.lead('band') : 1);
       u.hp -= amount * (1 - Math.min(0.9, u.armor + (u.armorBuff || 0)));
+      if (u.undying && u.hp < 1) u.hp = 1;
       this.ev('uhit', { x: u.x, y: u.y, hero: u.kind === 'hero' });
       if (u.hp <= 0) {
         u.dead = true; u.hp = 0;
@@ -693,7 +719,7 @@
     }
     updateUnit(u, dt) {
       if (u.expire && this.time >= u.expire) { u.dead = true; this.release(u); this.ev('uexpire', { x: u.x, y: u.y }); return; }
-      if (u.buffT > 0) { u.buffT -= dt; if (u.buffT <= 0) { u.armorBuff = 0; u.haste = 1; } }
+      if (u.buffT > 0) { u.buffT -= dt; if (u.buffT <= 0) this.clearBuff(u); }
       if (u.swingT > 0) u.swingT -= dt;
       let e = u.enemy, melee = false;
       if (e && (e.dead || e.leaked || dist(u.rally.x, u.rally.y, e.x, e.y) > u.aggro + 48)) { this.release(u); e = null; }
@@ -705,11 +731,12 @@
           melee = true;
           if (!e.blockedBy || e.blockedBy.dead) e.blockedBy = u;
           u.face = e.x >= u.x ? 1 : -1;
-          u.atkT -= dt * u.haste;
+          u.atkT -= dt * u.haste * (u.kind === 'hero' ? 1 : this.lead('swing'));
           if (u.atkT <= 0) {
             u.atkT = u.cd; u.swingT = 0.2;
             const hp0 = e.hp;
-            this.damage(e, this.rand(u.dmgMin, u.dmgMax), 'physical', u, false, 0, false);
+            const hurt = this.damage(e, this.rand(u.dmgMin, u.dmgMax) * u.might * (u.kind === 'hero' ? 1 : this.lead('might')), 'physical', u, false, 0, false);
+            if (u.leech) u.hp = Math.min(u.hpMax, u.hp + hurt * u.leech);
             // 화면이 칼자국과 피해 숫자를 그릴 수 있게 누가 어디서 얼마나 쳤는지 함께 알린다
             this.ev('melee', { x: e.x, y: e.y, r: e.r, ux: u.x, uy: u.y, hero: u.kind === 'hero', color: u.color, v: hp0 - Math.max(0, e.hp) });
           }
@@ -724,10 +751,39 @@
         u.rT -= dt * u.haste;
         if (u.rT <= 0) {
           const tg = this.pickTarget(u.x, u.y, u.ranged.range, true, 'first');
-          if (tg) { u.rT = u.ranged.cd; u.face = tg.x >= u.x ? 1 : -1; u.swingT = 0.15; this.fire(u, tg, u.ranged); }
+          if (tg) { u.rT = u.ranged.cd; u.face = tg.x >= u.x ? 1 : -1; u.swingT = 0.15; this.fire(u, tg, u.ranged); if (u.multi > 1) this.fireMore(u, tg); }
           else u.rT = 0.12;
         }
       }
+    }
+
+    // 한 번에 여러 발: 사거리 안의 다른 적에게도 쏜다(앞선 적부터)
+    fireMore(u, first) {
+      const more = this.enemies.filter((e) => e !== first && !e.dead && !e.leaked && dist(u.x, u.y, e.x, e.y) <= u.ranged.range + e.r * 0.5).sort((a, b) => b.d - b.path.total - (a.d - a.path.total));
+      for (const e of more.slice(0, u.multi - 1)) this.fire(u, e, u.ranged);
+    }
+    // 예약된 공격 한 번(칠지도의 한 칼·함대의 한 발·용이 지나는 한 자리)
+    strike(d) {
+      if (d.follow && (d.follow.dead || d.follow !== this.hero)) return;
+      const x = d.follow ? d.follow.x : d.x, y = d.follow ? d.follow.y : d.y;
+      if (d.once) { // 여러 자리를 훑고 지나가도 한 적은 한 번만 맞는다
+        for (const e of this.enemies) if (!e.dead && !e.leaked && d.once.indexOf(e) < 0 && dist(x, y, e.x, e.y) <= d.r + e.r * 0.5) { d.once.push(e); this.hitEnemy(e, d.P); }
+      } else this.splashAt(x, y, d.r, d.P, false);
+      this.ev('strike', { x, y, px: d.px, py: d.py, r: d.r, color: d.color, look: d.look, n: d.n || 0 });
+    }
+    // 바닥에 남은 것들: 화살비는 거듭 때리고, 영토는 느리게 하고, 순수비는 가까운 탑을 빠르게 한다
+    updateZones(dt) {
+      for (const z of this.zones) {
+        z.t += dt;
+        if (z.kind === 'stele') { for (const t of this.towers) if (dist(z.x, z.y, t.x, t.y) <= z.r) t.cdMul *= z.d.boost; }
+        else if (z.kind === 'land') { for (const e of this.enemies) if (!e.dead && !e.flying && dist(z.x, z.y, e.x, e.y) <= z.r) this.applyFx(e, { slow: z.d.slow }, z.src); }
+        else if (z.every && (z.tick -= dt) <= 0) {
+          z.tick += z.every;
+          this.splashAt(z.x, z.y, z.r, { dmg: this.rand(z.d.dmg[0], z.d.dmg[1]) * z.km, type: z.d.type, fx: { slow: z.d.slow }, src: z.src, pierce: 0 }, false);
+          this.ev('rain', { x: z.x, y: z.y, r: z.r, color: z.color });
+        }
+      }
+      this.zones = this.zones.filter((z) => z.t < z.dur);
     }
 
     /* 메인 갱신 */
@@ -743,12 +799,12 @@
           const P = { dmg: this.rand(D.dmg[0], D.dmg[1]) * this.spellScale * this.mods.meteor.dmg, type: 'true', fx: null, src: null, pierce: 0 };
           this.splashAt(d.x, d.y, D.radius, P, false);
           this.ev('meteor', { x: d.x, y: d.y, r: D.radius });
-        }
+        } else if (d.kind === 'strike') this.strike(d);
       }
       // 스폰
       while (this.spawnQueue.length && this.spawnQueue[0].at <= this.time) {
         const s = this.spawnQueue.shift();
-        this.spawnEnemy(s.type, this.paths[s.path] || this.paths[0], 0);
+        this.spawnEnemy(s.type, this.paths[s.path] || this.paths[0], 0, s.captain);
       }
       if (this.phase === 'spawning' && !this.spawnQueue.length) {
         if (this.waveIndex < this.waves.length - 1) { this.phase = 'interval'; this.nextWaveT = this.waves[this.waveIndex].interval; }
@@ -760,11 +816,13 @@
       if (this.spawnBuf.length) { for (const e of this.spawnBuf) this.enemies.push(e); this.spawnBuf.length = 0; }
 
       // 적장의 위세(frostAura): 가까운 탑의 공격을 늦춘다
-      for (const t of this.towers) t.cdMul = 1;
+      for (const t of this.towers) t.cdMul = this.lead('cd', t.type);
       for (const e of this.enemies) {
         if (!e.t.frostAura || e.dead) continue;
-        for (const t of this.towers) if (dist(e.x, e.y, t.x, t.y) <= e.t.frostAura.radius) t.cdMul = e.t.frostAura.cdMul;
+        for (const t of this.towers) if (dist(e.x, e.y, t.x, t.y) <= e.t.frostAura.radius) t.cdMul *= e.t.frostAura.cdMul;
       }
+      if (this.zones.length) this.updateZones(dt);
+      if (this.bountyT > 0) this.bountyT -= dt;
 
       this.heroHunt();
       this.assignUnits();
@@ -793,7 +851,7 @@
           else if (tg && !tg.dead) { this.hitEnemy(tg, p.P); this.ev('pop', { x: p.x, y: p.y, color: p.color }); }
         } else { p.x += (dx / dd) * step; p.y += (dy / dd) * step; p.ang = Math.atan2(dy, dx); }
       }
-      for (const id in this.spells) if (this.spells[id].cdT > 0) this.spells[id].cdT -= dt;
+      for (const id in this.spells) if (this.spells[id].cdT > 0) this.spells[id].cdT -= dt * this.lead('spell');
 
       if (this.spawnBuf.length) { for (const e of this.spawnBuf) this.enemies.push(e); this.spawnBuf.length = 0; }
       this.enemies = this.enemies.filter((e) => !e.dead);

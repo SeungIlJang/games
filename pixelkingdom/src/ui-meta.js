@@ -115,10 +115,10 @@
         row.appendChild(b);
       }
       const H = PK.HEROES[look];
-      now.append(el('b', { text: H.name }), ' ' + H.from + ' ' + H.rank + ' · ' + H.role + ' · 기술: ' + H.skills.map((s) => s.name).join(', '));
+      now.append(el('b', { text: H.name }), ' ' + H.from + ' ' + H.rank + ' · ' + H.role + ' · 기술: ' + H.skills.map((s) => s.name).join(', '), el('span', { class: 'lead-line' }, el('em', { text: '지휘' }), H.lead.text));
     };
     draw();
-    return el('div', { class: 'party' }, slots, bonds, row, now);
+    return el('div', { class: 'party' }, slots, bonds, now, row);
   }
   function openBriefing(sid) {
     const st = PK.stageById(sid), w = PK.worldOf(st), caps = PK.stageCaps(sid), rec = Save.data.stages[sid];
@@ -144,6 +144,8 @@
     // 이 싸움을 이기면 합류할 무사(아직 한편이 아닐 때만). 적장으로 나오는 무사는 물리치면 바로 한편이 된다
     const join = PK.HERO_ORDER.filter((id) => PK.HEROES[id].unlockAfter === sid && !Save.heroUnlocked(id));
     if (join.length) right.appendChild(el('p', { class: 'unlock' }, el('em', { text: '합류' }), join.map((id) => '「' + PK.HEROES[id].name + '」').join(' · ') + (PK.ENEMIES[join[0]] ? ' — 물리치면 한편이 됩니다' : ' — 이 싸움을 이기면 합류합니다')));
+    // 적장이 없는 싸움에는 선봉장이 나온다
+    if (caps.hero && PK.CAPTAINS[sid]) right.appendChild(el('p', { class: 'unlock' }, el('em', { text: '선봉장' }), PK.captainWave(st) + '번째 웨이브에 「' + PK.CAPTAINS[sid].name + '」이 나섭니다. 일기토로 이기면 바로 쓰러집니다.'));
     // 등장하는 적
     const en = el('div', { class: 'en-row' });
     for (const id of stageEnemies(st)) {
@@ -220,7 +222,7 @@
       if (out.heroes.length) body.appendChild(xpBlock(out));
       const news = el('ul', { class: 'news' });
       if (out.newStars) news.appendChild(el('li', null, el('em', { text: '별 +' + out.newStars }), '지도의 「업그레이드」에서 쓸 수 있습니다. (남은 별 ' + Save.freeStars() + ')'));
-      for (const w of res.duels || []) news.appendChild(el('li', null, el('em', { text: '일기토' }), PK.HEROES[w.hero].name + ' — ' + PK.ENEMIES[w.boss].name + '에게 승리! (경험치 +' + Math.round(PK.DUEL.xp * 100) + '%)'));
+      for (const w of res.duels || []) news.appendChild(el('li', null, el('em', { text: '일기토' }), PK.HEROES[w.hero].name + ' — ' + w.name + '에게 승리! (경험치 +' + Math.round(w.xp * 100) + '%)'));
       for (const h of out.newHeroes) news.appendChild(el('li', null, el('em', { text: '새 영웅' }), PK.HEROES[h].from + '의 「' + PK.HEROES[h].name + '」 합류! 출전 준비 화면에서 명단에 넣을 수 있습니다.'));
       const note = out.first && next ? PK.unlockNote(next.id) : null;
       if (note) news.appendChild(el('li', null, el('em', { text: '다음 스테이지' }), note + ' 사용 가능'));
@@ -340,6 +342,7 @@
       const atk = b.ranged ? b.ranged.dmg : b.dmg;
       card.appendChild(el('div', { class: 'facts' }, el('span', null, '체력 ', el('b', { text: Math.round(b.hp * mul) })),
         el('span', null, '피해 ', el('b', { text: Math.round(atk[0] * mul) + '–' + Math.round(atk[1] * mul) })), el('span', null, '방어 ', el('b', { text: Math.round(b.armor * 100) + '%' }))));
+      card.appendChild(el('p', { class: 'hb-bond lead' }, el('em', { text: '지휘' }), H.lead.text + ' — 전장에 서 있는 동안 아군이 얻습니다.'));
       for (const s of H.skills) {
         card.appendChild(el('div', { class: 'hb-skill' + (lv >= s.lvl ? '' : ' locked') }, PK.Stage.glyph(s.id, H.color, 26),
           el('div', null, el('b', { text: s.name + (lv >= s.lvl ? '' : '  (Lv' + s.lvl + '에 열림)') }), el('small', { text: s.desc + ' · 재사용 ' + s.cd + '초' }))));
@@ -472,6 +475,8 @@
           li('별', '생명을 90% 이상 남기면 별 3개, 40% 이상이면 2개입니다. 별로 업그레이드를 삽니다. 난이도와 상관없이 똑같이 받습니다.'),
           li('영웅', '「돌격」이면 스스로 적을 찾아 싸우고, 크게 다치면 물러나 추스릅니다. 영웅을 누르고 원하는 곳을 누르면 그 자리를 지킵니다(「수비」). 쓰러져도 15초 뒤 부활합니다. 스테이지를 깨 나가면 세 나라의 무사가 차례로 합류합니다.'),
           li('교대', '영웅은 셋까지 함께 출전하고, 전장에는 한 명만 섭니다. 아래의 작은 얼굴을 누르면 교대합니다. 밖에서 쉬는 영웅은 천천히 회복하고, 영웅이 쓰러지면 다음 영웅이 곧 들어옵니다. 인연이 있는 영웅끼리 함께 나가면 능력이 오릅니다.'),
+          li('지휘', '전장에 선 영웅은 아군에게 저마다 다른 지휘 효과를 줍니다. 궁수탑의 피해가 오르기도 하고, 병사가 덜 다치기도 합니다. 교대하면 효과도 바뀌고, 쓰러지면 사라집니다.'),
+          li('선봉장', '적장이 없는 싸움에는 가운데쯤에 선봉장이 부대를 이끌고 나옵니다. 놓치면 생명을 3 잃습니다. 일기토에서 이기면 그 자리에서 쓰러지고, 남은 적군도 2초 동안 넋을 잃습니다.'),
           li('일기토', '적장이 나타나면 영웅으로 일대일 겨루기를 청할 수 있습니다. 적장의 자세를 보고 피하기·막기·베기를 고릅니다. 세 합 가운데 두 합을 이기면 적장의 체력이 크게 깎이고, 인연이 있는 상대라면 더 깎입니다. 한 합도 못 이기면 영웅이 쓰러집니다.'),
           li('단축키', 'Space 웨이브 호출 · 1/2 주문 · Q/W 영웅 기술 · E 돌격/수비 · 3/4 교대 · D 일기토 · H 영웅 선택 · P 일시정지 · F 배속 · Esc 취소/메뉴')));
       }

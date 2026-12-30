@@ -88,12 +88,12 @@
       S.save();
     },
 
-    // 스테이지 결과 기록. party = 출전한 영웅들, duels = 이긴 일기토 [{ boss, hero }]
+    // 스테이지 결과 기록. party = 출전한 영웅들, duels = 이긴 일기토 [{ boss, hero, name, xp }]
     //   돌려주는 값: { first, newStars, heroes: [{ id, xp, before, after }], restXp, restN, newHeroes }
     record(sid, won, lives, time, party, kills, diff, duels) {
       const d = S.data, out = { first: false, newStars: 0, heroes: [], restXp: 0, restN: 0, newHeroes: [] };
       d.stats.kills += kills || 0;
-      for (const w of duels || []) d.duels[w.boss] = (d.duels[w.boss] || 0) + 1;
+      for (const w of duels || []) d.duels[w.boss] = (d.duels[w.boss] || 0) + 1; // 선봉장은 모두 'captain' 으로 센다
       if (won) d.stats.wins++; else d.stats.losses++;
       const before = PK.HERO_ORDER.filter((h) => S.heroUnlocked(h));
       if (won) {
@@ -109,7 +109,7 @@
         const base = PK.stageXp(sid), xp = won ? (out.first ? base : base * 0.4) : base * 0.15;
         const give = (id, v) => { const before = S.heroLevel(id); d.heroXp[id] = (d.heroXp[id] || 0) + v; return { id, xp: v, before, after: S.heroLevel(id) }; };
         // 출전한 무사는 저마다 전부, 남아 있던 무사는 그 일부를 얻는다. 일기토에서 이긴 무사는 더 얻는다
-        for (const id of party) out.heroes.push(give(id, Math.round(xp * (1 + (duels || []).filter((w) => w.hero === id).length * PK.DUEL.xp))));
+        for (const id of party) out.heroes.push(give(id, Math.round(xp * (duels || []).reduce((m, w) => (w.hero === id ? m + w.xp : m), 1))));
         out.restXp = Math.round(xp * PK.XP_REST);
         for (const id of before) if (party.indexOf(id) < 0) { give(id, out.restXp); out.restN++; }
       }

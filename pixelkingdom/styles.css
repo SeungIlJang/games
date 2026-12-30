@@ -47,6 +47,7 @@ canvas.ic, canvas.glyph { display: block; flex: none; }
 .chip-star span { color: var(--dim); font-weight: 600; font-size: 13px; }
 .chip.hurt { animation: hurt .5s; }
 .chip.gain { animation: gain .6s; }
+.chip.rich { border-color: #ffd23f; box-shadow: 0 0 10px rgba(255,210,63,.65); } /* 외교의 힘: 골드를 더 받는 동안 */
 .hbtn { width: 38px; height: 38px; flex: none; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-weight: 800; }
 .hbtn:hover { filter: brightness(1.2); }
 .hbtn.on, .hbtn.fast { background: #2a4a72; border-color: var(--blue); }
@@ -464,6 +465,9 @@ button.en-chip:hover { border-color: #fff; }
 .party .hero-pick { margin-top: 9px; }
 .hero-now { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--dim); }
 .hero-now b { color: var(--text); margin-right: 4px; }
+.lead-line { display: block; color: #ffe9a8; }
+.lead-line em { margin-right: 6px; font-style: normal; font-weight: 800; color: var(--gold); }
+.hb-bond.lead { color: #ffe9a8; }
 .hb-head .hb-line { color: var(--text); margin-top: 3px; }
 .cx-hero { align-items: center; }
 .cx-hero > div { flex: 1; }
