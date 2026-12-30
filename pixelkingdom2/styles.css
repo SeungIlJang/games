@@ -87,6 +87,12 @@ canvas.ic { border-radius: 8px; background: #5a6a80; }
 .boot-bar { width: 160px; height: 4px; border-radius: 2px; background: var(--panel2); overflow: hidden; }
 .boot-bar i { display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--gold); animation: boot-run 1.1s linear infinite; }
 @keyframes boot-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* 시작이 끝나지 않을 때: 다시 시도 단추 */
+.boot-retry { padding: 12px 28px; border: 0; border-radius: 12px; background: var(--gold); color: #10151d; font: inherit; font-size: 16px; font-weight: 800; }
+.boot-tip { margin: 0; font-size: 13px; color: var(--dim); }
+.boot.fail .boot-bar { display: none; }
+/* 앱의 뒤로 가기를 첫 화면에서 눌렀을 때의 안내 */
+.backnote { position: fixed; z-index: 900; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 9px 18px; border-radius: 20px; background: rgba(10, 14, 20, .92); border: 1px solid var(--line2); color: var(--text); font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: none; animation: popin .18s; }
 .title-parade { position: absolute; left: 0; right: 0; bottom: 0; height: 62px; background: #6b533b; border-top: 6px solid #4b3a2a; overflow: hidden; }
 .title-parade canvas { position: absolute; left: 0; top: 6px; animation: march 30.4s linear infinite; }
 .title-sky { position: absolute; left: 0; right: 0; bottom: 66px; display: flex; justify-content: space-around; padding: 0 3%; }
@@ -260,6 +266,7 @@ canvas.ic { border-radius: 8px; background: #5a6a80; }
 
 /* ── 이야기: 넘겨 보는 장면, 도형 지도, 연표 ── */
 .modal.story-modal { width: min(700px, 100%); }
+.modal-foot .brief-upg { margin-right: auto; }
 .story-modal .modal-foot .sv-skip { margin-right: auto; }
 .sv-page { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; align-items: center; min-height: 184px; }
 .sv-page.novis { grid-template-columns: minmax(0, 1fr); }

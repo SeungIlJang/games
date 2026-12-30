@@ -7,17 +7,17 @@
  *   이 파일은 틀이다. tools/build-dist.js 가 배포본을 만들 때 아래 두 값을 채운다.
  *   개발 서버(http://localhost)에서는 등록하지 않는다(src/main.js).
  */
-const BUILD = "042ccaf387";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
+const BUILD = "322be68b39";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest?v=dcc9b1ffd6",
   "./icon-192.png?v=ae2e9e918c",
-  "./styles.css?v=81a63c9b11",
+  "./styles.css?v=17790c4db5",
   "./src/util.js?v=4254cea3b6",
   "./src/data-enemies.js?v=9603379ac2",
-  "./src/data-towers.js?v=1cacbd7836",
-  "./src/data-meta.js?v=38d58c8f6c",
+  "./src/data-towers.js?v=6f62151b46",
+  "./src/data-meta.js?v=20303cbb30",
   "./src/data-stages.js?v=67fc2b79ad",
   "./src/data-story.js?v=24eed900c8",
   "./src/data-tuning.js?v=478285ba7a",
@@ -26,12 +26,12 @@ const ASSETS = [
   "./src/audio.js?v=b533213f81",
   "./src/save.js?v=6a8ee2acf0",
   "./src/art.js?v=680c9fcec1",
-  "./src/render.js?v=04a235917d",
+  "./src/render.js?v=bc0af7379d",
   "./src/ui-core.js?v=a4fe7285c8",
   "./src/ui-story.js?v=cd5b604198",
-  "./src/ui-stage.js?v=5da856d6ce",
-  "./src/ui-meta.js?v=ad37367f60",
-  "./src/main.js?v=8be31251d3",
+  "./src/ui-stage.js?v=c4da4b4dee",
+  "./src/ui-meta.js?v=1babf852de",
+  "./src/main.js?v=34adbdc2d3",
   "./icon-192.png",
   "./icon-512.png"
 ]; // 배포본의 파일 주소(?v= 꼬리표까지 그대로)

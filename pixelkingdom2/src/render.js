@@ -70,6 +70,7 @@
    * design/ 의 디자인 결과물을 tools/buildart.js 가 src/art.js(PK.ART)로 모은다.
    * 어떤 캐릭터의 그림이 있으면 도형 대신 그 그림을 그리고, 없으면 지금처럼 도형으로 그린다. */
   const DOT = 2; // 그림의 점 하나 = 논리 좌표 2 (굵은 점 — 그림을 심플하게 유지한다)
+  const HERO_K = 1.5; // 전장의 무사는 군사보다 한눈에 띄게 1.5배로 키운다(적장은 2배 — enemySprite)
   const sprites = {};
   function sprite(tbl, id) {
     const key = tbl + '.' + id;
@@ -353,10 +354,10 @@
   function drawGuest(c, G, hero) {
     const ids = [G.who, 'wanggeon'].filter((id) => !hero || hero.heroId !== id), r = 12;
     ids.forEach((id, i) => {
-      const x = G.x + (i - (ids.length - 1) / 2) * 34, spr = sprite('unitPx', id);
-      c.fillStyle = 'rgba(255,233,160,.22)'; c.beginPath(); c.ellipse(x, G.y + r * 0.9, r * 1.5, r * 0.6, 0, 0, TAU); c.fill();
-      shadow(c, x, G.y + r * 0.9, r);
-      if (spr) drawSprite(c, spr, x, G.y + r * 0.9, -1); else drawFigure(c, PK.HEROES[id], x, G.y, r, -1, 0);
+      const x = G.x + (i - (ids.length - 1) / 2) * 42 + (ids.length > 1 ? 14 : 0), spr = sprite('unitPx', id);
+      c.fillStyle = 'rgba(255,233,160,.22)'; c.beginPath(); c.ellipse(x, G.y + r * 0.9, r * 2, r * 0.8, 0, 0, TAU); c.fill();
+      shadow(c, x, G.y + r * 0.9, spr ? r * HERO_K : r);
+      if (spr) drawSprite(c, spr, x, G.y + r * 0.9, -1, HERO_K); else drawFigure(c, PK.HEROES[id], x, G.y, r, -1, 0);
       label(c, PK.HEROES[id].name, x, G.y + r + 16, '#ffe9a0');
     });
   }
@@ -627,6 +628,17 @@
   }
 
   /* ── 군사·무사 ───────────────────────────────────────────── */
+  // 무사 둘레의 테(기술 효과 · 선택 표시). 그림은 키가 커서 몸을 두르지 않고 발밑에 깐다.
+  function heroRing(c, x, y, r, pad, spr) {
+    c.beginPath();
+    if (spr) c.ellipse(x, y + r * 0.9 - 1, r * HERO_K + pad, (r * HERO_K + pad) * 0.45, 0, 0, TAU);
+    else c.arc(x, y, r + pad, 0, TAU);
+  }
+  // 누른 곳이 무사의 몸(발끝부터 머리 위까지)인지. 발치만 재면 키 큰 그림의 머리를 눌렀을 때 놓친다.
+  R.onHero = function (h, px, py) {
+    const spr = sprite('unitPx', h.heroId), foot = h.y + h.r * 0.9;
+    return !!spr && Math.abs(px - h.x) <= h.r * HERO_K && py <= foot && py >= foot - spr.h * HERO_K;
+  };
   function drawUnit(c, u, time, icon) {
     const r = u.r, face = u.face || 1;
     // 칠 때마다 적 쪽으로 몸을 내밀었다가 돌아온다. 그림(스프라이트)일 때도 싸우는 것이 보인다.
@@ -634,15 +646,16 @@
     const x = u.x + face * lunge;
     const bob = icon || u.enemy ? 0 : Math.abs(Math.sin(time * 7 + (u.id || 0))) * 1.2;
     const y = u.y - bob;
-    if (!icon) shadow(c, u.x, u.y + r * 0.9, r);
     const troop = u.troop || 'gunsa';
     const spr = sprite('unitPx', u.kind === 'hero' ? u.heroId : u.kind === 'reinf' ? 'reinf' : troop);
-    const top = spr ? y + r * 0.9 - spr.h : y - r; // 머리 위(체력 막대를 놓는 높이)
+    const k = u.kind === 'hero' ? HERO_K : 1, foot = y + r * 0.9;
+    const top = spr ? foot - spr.h * k : y - r; // 머리 위(체력 막대를 놓는 높이)
+    if (!icon) shadow(c, u.x, u.y + r * 0.9, spr ? r * k : r);
     // 귀순한 병사: 적일 때의 모습 그대로에 하늘색 바닥과 우리 편 세모 깃발을 달아 한편임을 알린다
     if (u.kind === 'turned') {
-      const L = u.look, ex = L.t.feat || [], es = enemySprite(L.t), foot = y + L.r * 0.95;
-      c.beginPath(); c.ellipse(x, foot - 1, L.r * 1.25, L.r * 0.5, 0, 0, TAU); c.fillStyle = 'rgba(74,163,255,.38)'; c.fill(); c.strokeStyle = '#9fd0ff'; c.lineWidth = 2; c.stroke();
-      if (es) drawSprite(c, es.sp, x, foot, face, es.k); else drawEnemyShape(c, { t: L.t, r: L.r, id: L.id, face, armor: L.armor, mr: L.mr }, x, y, time, icon);
+      const L = u.look, ex = L.t.feat || [], es = enemySprite(L.t), feet = y + L.r * 0.95;
+      c.beginPath(); c.ellipse(x, feet - 1, L.r * 1.25, L.r * 0.5, 0, 0, TAU); c.fillStyle = 'rgba(74,163,255,.38)'; c.fill(); c.strokeStyle = '#9fd0ff'; c.lineWidth = 2; c.stroke();
+      if (es) drawSprite(c, es.sp, x, feet, face, es.k); else drawEnemyShape(c, { t: L.t, r: L.r, id: L.id, face, armor: L.armor, mr: L.mr }, x, y, time, icon);
       const fx0 = x - face * L.r * 0.9, fy = y - L.r * (ex.length ? 2.2 : 1.9);
       c.strokeStyle = '#e6ebf2'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(fx0, y); c.lineTo(fx0, fy); c.stroke();
       c.fillStyle = '#4aa3ff'; tri(c, fx0, fy, fx0 - face * 11, fy + 4.5, fx0, fy + 9);
@@ -652,18 +665,19 @@
       return;
     }
     if (u.kind === 'hero') {
-      if (u.armorBuff > 0) { c.strokeStyle = 'rgba(110,220,140,.9)'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r + 7, 0, TAU); c.stroke(); }
-      if (u.haste > 1) { c.strokeStyle = 'rgba(255,230,90,.9)'; c.lineWidth = 2; c.setLineDash([4, 4]); c.beginPath(); c.arc(x, y, r + 7, 0, TAU); c.stroke(); c.setLineDash([]); }
-      if (spr) drawSprite(c, spr, x, y + r * 0.9, face);
+      if (u.armorBuff > 0) { c.strokeStyle = 'rgba(110,220,140,.9)'; c.lineWidth = 3; heroRing(c, x, y, r, 7, spr); c.stroke(); }
+      if (u.haste > 1) { c.strokeStyle = 'rgba(255,230,90,.9)'; c.lineWidth = 2; c.setLineDash([4, 4]); heroRing(c, x, y, r, 11, spr); c.stroke(); c.setLineDash([]); }
+      if (spr) drawSprite(c, spr, x, foot, face, k);
       else drawFigure(c, PK.HEROES[u.heroId], x, y, r, face, u.swingT > 0 ? u.swingT / 0.2 : 0);
       if (icon) return;
-      hpbar(c, u.x - r - 2, top - 13, r * 2 + 4, u.hp / u.hpMax, 5);
-      c.fillStyle = '#fff'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('Lv' + u.level, u.x, top - 17);
+      const bar = Math.max(top, 28); // 맨 위 길목에 서면 머리는 잘려도 체력과 레벨은 화면 안에 남긴다
+      hpbar(c, u.x - r - 2, bar - 13, r * 2 + 4, u.hp / u.hpMax, 5);
+      c.fillStyle = '#fff'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('Lv' + u.level, u.x, bar - 17);
       return;
     }
     // 군사는 색이 아니라 차림으로 가른다: 병영의 군사(둥근 투구 · 칼) / 호족의 성에서 나온 군사(상투 · 창 · 둥근 방패) / 증원군(점선 테) /
     //   기병대의 말 탄 군사(말 · 긴 창) / 활 든 군사(삿갓 · 활)
-    if (spr) drawSprite(c, spr, x, y + r * 0.9, face);
+    if (spr) drawSprite(c, spr, x, foot, face, k);
     else {
       const col = u.color, dark = shade(col, -60);
       const sw = u.swingT > 0 ? u.swingT / 0.2 : 0;
@@ -1081,7 +1095,7 @@
         c.globalAlpha = 0.5; c.fillStyle = h.color; starPath(c, h.rally.x, h.rally.y, 12, 5.5, 5, -Math.PI / 2); c.fill(); c.globalAlpha = 1;
         c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.fillText(Math.ceil(h.respT) + '초 뒤', h.rally.x, h.rally.y - 18);
       } else if (ui.sel && ui.sel.kind === 'hero') {
-        c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.arc(h.x, h.y, h.r + 9, 0, TAU); c.stroke(); c.setLineDash([]);
+        c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.setLineDash([5, 4]); heroRing(c, h.x, h.y, h.r, 9, sprite('unitPx', h.heroId)); c.stroke(); c.setLineDash([]);
         if (h.ranged) { c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 1.5; c.beginPath(); c.arc(h.x, h.y, h.ranged.range, 0, TAU); c.stroke(); }
         // 견훤: 이 둘레의 병사가 창을 내려놓는다
         if (h.sway) { c.setLineDash([3, 6]); c.strokeStyle = 'rgba(255,233,160,.6)'; c.lineWidth = 1.5; c.beginPath(); c.arc(h.x, h.y, h.sway.radius, 0, TAU); c.stroke(); c.setLineDash([]); }

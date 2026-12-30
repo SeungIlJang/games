@@ -98,6 +98,8 @@
     ] },
   };
   PK.UPGRADE_ORDER = ['arrow', 'mage', 'bomb', 'barracks', 'royal', 'reinf'];
+  // 업그레이드 창에 늘어놓는 순서. UPGRADE_ORDER 는 밸런스 봇이 별을 쓰는 순서라 바꾸지 않는다(바꾸면 판마다 봇의 업그레이드가 달라진다)
+  PK.UPGRADE_ROWS = ['barracks', 'arrow', 'bomb', 'mage', 'royal', 'reinf'];
 
   PK.baseMods = function () {
     return {

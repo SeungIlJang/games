@@ -552,7 +552,7 @@
     }
     p.appendChild(el('div', { class: 'pp-title', text: '탑 건설' }));
     const grid = el('div', { class: 'pp-grid' });
-    for (const type of PK.TOWER_ORDER) {
+    for (const type of PK.BUILD_ORDER) {
       if (!game.canBuild(type)) continue;
       const T = PK.TOWERS[type], cost = game.cost(type, 0), st = game.tstat(type, 0, null);
       const b = el('button', { class: 'pp-btn', type: 'button', 'data-cost': cost }, R.icon('tower', type, 40), el('b', { text: T.name }), el('small', { text: TRAIT[type] }), costTag(cost));
@@ -685,6 +685,8 @@
     dom.btnSpeed.textContent = speed + '×'; dom.btnSpeed.classList.toggle('fast', speed > 1);
     A.play('ui');
   }
+  // 앱의 뒤로 가기: Esc 와 같다 — 고르던 것이 있으면 취소하고, 없으면 일시정지 창을 띄운다
+  function back() { if (!game || U.modalOpen()) return; if (ui.arm || ui.sel) cancel(); else openMenu(); }
   function openMenu() {
     if (!game || ended) return;
     A.play('ui');
@@ -732,7 +734,9 @@
       if (ui.sel && ui.sel.ref === sel.ref) select(null); else select(sel);
       return;
     }
-    if (ui.sel && ui.sel.kind === 'hero') { game.heroMove(p.x, p.y); return; }
+    // 성·건설지·탑이 먼저다: 무사의 머리가 그 앞을 가려도 성과 탑을 고를 수 있어야 한다
+    if (h && !h.dead && !heroSel && R.onHero(h, p.x, p.y)) { selectHero(); return; }
+    if (heroSel) { game.heroMove(p.x, p.y); return; }
     if (ui.sel) select(null);
   }
   function layout() {
@@ -773,7 +777,7 @@
     window.addEventListener('keydown', (e) => {
       if (U.screen !== 'stage' || !game || U.modalOpen() || e.repeat) return;
       switch (e.code) {
-        case 'Escape': if (ui.arm || ui.sel) cancel(); else openMenu(); break;
+        case 'Escape': back(); break;
         case 'Space': e.preventDefault(); callWave(); break;
         case 'KeyP': setPaused(!paused); break;
         case 'KeyF': toggleSpeed(); break;
@@ -786,5 +790,5 @@
     });
   }
 
-  PK.Stage = { init, start, quit, layout, glyph, advance, active: () => !!game && !!raf, game: () => game, ui, setSpeed: (v) => { speed = v; } };
+  PK.Stage = { init, start, quit, layout, glyph, advance, back, active: () => !!game && !!raf, game: () => game, ui, setSpeed: (v) => { speed = v; } };
 })();

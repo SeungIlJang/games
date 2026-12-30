@@ -28,7 +28,7 @@
       U.btn(has ? '이어하기' : '시작하기', 'primary big', () => showMap(Save.lastOpen())),
       U.btn('도감', 'ghost', () => openCodex()),
       U.btn('설정', 'ghost', () => openSettings()));
-    $('#title-foot').textContent = has ? '모은 별 ' + Save.totalStars() + ' / ' + MAX_STARS() + ' · 플레이 시간 ' + PK.fmtTime(Save.data.playSec) : '첫 판 천문령부터 시작합니다';
+    $('#title-foot').textContent = has ? '모은 별 ' + Save.totalStars() + ' / ' + MAX_STARS() + ' · 플레이 시간 ' + PK.fmtTime(Save.data.playSec) : '진행 상황은 이 기기에 자동으로 저장됩니다';
     // 이 판의 버전(index.html 의 PK.RELEASE). 방금 새 판으로 바뀌었으면 그것도 알린다
     const rel = PK.RELEASE || { label: '' }, ver = $('#title-ver');
     ver.innerHTML = '';
@@ -111,13 +111,14 @@
     }
     const body = el('div', { class: 'brief' });
     const m = U.modal({ title: PK.stageTitle(st), cls: 'wide', body });
+    const goldB = el('b');
     const nCastle = (st.castles || []).length, nSpot = PK.stageSpots(st).filter((s) => s.castle == null).length;
     const left = el('div', { class: 'brief-l' }, R.miniMap(st, 300),
       el('p', { class: 'legend' }, el('i', { class: 'lg en' }), '적이 오는 곳', el('i', { class: 'lg ex' }), '지킬 곳', el('i', { class: 'lg sp' }), '건설지',
         nCastle ? el('i', { class: 'lg ca' }) : null, nCastle ? '호족의 성' : null, st.water ? el('i', { class: 'lg wa' }) : null, st.water ? '물길' : null),
       el('div', { class: 'facts' },
         el('span', null, '웨이브 ', el('b', { text: st.waves.n })), el('span', null, '건설지 ', el('b', { text: nSpot })), nCastle ? el('span', null, '호족의 성 ', el('b', { text: nCastle })) : null,
-        el('span', null, '시작 골드 ', el('b', { text: st.gold + Save.mods().startGold })), el('span', null, '생명 ', el('b', { text: st.lives }))));
+        el('span', null, '시작 골드 ', goldB), el('span', null, '생명 ', el('b', { text: st.lives }))));
     const right = el('div', { class: 'brief-r' });
     right.appendChild(el('p', { class: 'world-tag', text: w.name + (st.kind === 'gil' ? ' · 길목 판' : '') }));
     right.appendChild(el('p', { class: 'lead', text: st.brief }));
@@ -171,7 +172,13 @@
     right.append(el('h3', { text: '난이도' }), dseg);
     if (rec) right.appendChild(el('p', { class: 'best' }, '최고 기록 ', U.stars(rec.stars, 3, 'sm'), ' 남은 생명 ' + rec.lives + ' · ' + PK.fmtTime(rec.time)));
     body.append(left, right);
-    m.box.appendChild(el('div', { class: 'modal-foot' }, U.btn('지도로', 'ghost', () => U.closeModal(m)), U.btn('출전!', 'primary big', () => PK.Stage.start(sid, pick))));
+    // 출전하기 전에 여기서 바로 업그레이드를 살 수 있다. 사고 돌아오면 남은 별과 시작 골드를 다시 적는다
+    const badge = el('em', { class: 'badge' });
+    const sync = () => { const free = Save.freeStars(); badge.textContent = free > 0 ? free : ''; badge.classList.toggle('on', free > 0); goldB.textContent = st.gold + Save.mods().startGold; };
+    const upg = U.btn('업그레이드', 'nav brief-upg', () => openUpgrades(sync));
+    upg.appendChild(badge);
+    sync();
+    m.box.appendChild(el('div', { class: 'modal-foot' }, upg, U.btn('지도로', 'ghost', () => U.closeModal(m)), U.btn('출전!', 'primary big', () => PK.Stage.start(sid, pick))));
   }
 
   /* ── 결과 ── */
@@ -269,17 +276,17 @@
   }
 
   /* ── 업그레이드 ── */
-  function openUpgrades() {
+  function openUpgrades(after) { // after: 창을 닫은 뒤 부를 것(전투 준비 창에서 열었을 때)
     const body = el('div', { class: 'upg' });
-    const m = U.modal({ title: '업그레이드', cls: 'wide', body, onClose: () => { if (U.screen === 'map') renderMap(0); } });
+    const m = U.modal({ title: '업그레이드', cls: 'wide', body, onClose: () => { if (U.screen === 'map') renderMap(0); if (typeof after === 'function') after(); } });
     let sel = null;
     const lvOf = (line) => Save.data.upg[line] || 0;
     function pickDefault() {
       const free = Save.freeStars();
       let best = null;
-      for (const line of PK.UPGRADE_ORDER) { const i = lvOf(line), it = PK.UPGRADES[line].items[i]; if (it && it.cost <= free && (!best || it.cost < best.cost)) best = { line, i, cost: it.cost }; }
-      if (!best) for (const line of PK.UPGRADE_ORDER) { const i = lvOf(line); if (PK.UPGRADES[line].items[i]) { best = { line, i }; break; } }
-      return best || { line: 'arrow', i: 4 };
+      for (const line of PK.UPGRADE_ROWS) { const i = lvOf(line), it = PK.UPGRADES[line].items[i]; if (it && it.cost <= free && (!best || it.cost < best.cost)) best = { line, i, cost: it.cost }; }
+      if (!best) for (const line of PK.UPGRADE_ROWS) { const i = lvOf(line); if (PK.UPGRADES[line].items[i]) { best = { line, i }; break; } }
+      return best || { line: PK.UPGRADE_ROWS[0], i: 4 };
     }
     function draw() {
       const free = Save.freeStars();
@@ -298,7 +305,7 @@
         det.appendChild(b);
       }
       body.appendChild(el('div', { class: 'upg-pin' }, det));
-      for (const line of PK.UPGRADE_ORDER) {
+      for (const line of PK.UPGRADE_ROWS) {
         const L = PK.UPGRADES[line], lv = lvOf(line);
         const row = el('div', { class: 'upg-row', style: '--c:' + L.color }, el('div', { class: 'upg-name' }, el('i', { class: 'swatch' }), el('b', { text: L.name }), el('small', { text: lv + ' / ' + L.items.length })));
         const nodes = el('div', { class: 'upg-nodes' });
@@ -442,7 +449,7 @@
       body.appendChild(tabs);
       const pane = el('div', { class: 'codex-pane' });
       if (cur === 'tower') {
-        for (const type of PK.TOWER_ORDER) {
+        for (const type of PK.BUILD_ORDER) {
           const T = PK.TOWERS[type];
           const card = el('div', { class: 'cx-tower', style: '--c:' + T.color }, el('div', { class: 'hb-head' }, R.icon('tower', type, 52), el('div', null, el('b', { text: T.name }), el('small', { text: T.desc }))));
           const ul = el('ul', { class: 'tiers' });
@@ -531,7 +538,7 @@
       body.appendChild(U.btn('처음부터 다시 (저장 지우기)', 'danger wide', () => U.confirm('저장 지우기', '모든 진행 상황(별·업그레이드·무사 레벨)이 사라집니다. 되돌릴 수 없습니다.', '지우기', () => {
         Save.reset(); U.closeAll(); PK.Stage.quit(); showTitle();
       })));
-      body.appendChild(el('p', { class: 'dim', text: '진행 상황은 이 기기의 브라우저에 자동으로 저장됩니다.' }));
+      body.appendChild(el('p', { class: 'dim', text: '진행 상황은 이 기기에 자동으로 저장됩니다.' }));
     }
     draw();
     return m;
