@@ -19,8 +19,18 @@
     PK.Stage.init();
     PK.Meta.init();
     PK.Meta.showTitle();
+    bootDone();
     window.addEventListener('beforeunload', () => Save.save());
     document.addEventListener('visibilitychange', () => { if (document.hidden) Save.save(); });
+  }
+
+  // 시작 화면(index.html 의 #boot)을 걷고, 이 판을 "지난번에 연 판"으로 적어 둔다.
+  // 새 판을 받은 실행이면 「업데이트 중입니다」가 읽힐 만큼(BOOT_MIN)은 보여 준 뒤에 걷는다.
+  const BOOT_MIN = 1400;
+  function bootDone() {
+    const rel = PK.RELEASE || {}, el = document.getElementById('boot');
+    try { if (rel.tag) localStorage.setItem('pixel-kingdom-build', rel.tag); } catch (e) { /* 저장 불가 환경 */ }
+    if (el) setTimeout(() => el.remove(), rel.updated ? Math.max(0, BOOT_MIN - (Date.now() - rel.t0)) : 0);
   }
 
   // 개발·점검용 도우미(콘솔에서 사용)

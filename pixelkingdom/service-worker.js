@@ -7,13 +7,13 @@
  *   이 파일은 틀이다. tools/build-dist.js 가 배포본을 만들 때 아래 두 값을 채운다.
  *   개발 서버(http://localhost)에서는 등록하지 않는다(src/main.js).
  */
-const BUILD = "495c7e57f5";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
+const BUILD = "c0232a06be";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest?v=cd377de4a2",
   "./icon-192.png?v=19297ef015",
-  "./styles.css?v=59bd615d5e",
+  "./styles.css?v=11f8c4198f",
   "./src/util.js?v=e204e731bf",
   "./src/data-enemies.js?v=c0f5bb1b01",
   "./src/data-towers.js?v=26eb57c7c0",
@@ -33,8 +33,8 @@ const ASSETS = [
   "./src/ui-story.js?v=676e706d6a",
   "./src/ui-stage.js?v=28586fe6d2",
   "./src/ui-duel.js?v=d03b6d5f9e",
-  "./src/ui-meta.js?v=ff796b3410",
-  "./src/main.js?v=1155ac5003",
+  "./src/ui-meta.js?v=53fb177a71",
+  "./src/main.js?v=ccca7cc1b4",
   "./icon-192.png",
   "./icon-512.png"
 ]; // 배포본의 파일 주소(?v= 꼬리표까지 그대로)

@@ -7,9 +7,32 @@
 <title>모두의 픽셀왕국1-통일신라</title>
 <link rel="manifest" href="manifest.webmanifest?v=cd377de4a2">
 <link rel="icon" type="image/png" href="icon-192.png?v=19297ef015">
-<link rel="stylesheet" href="styles.css?v=59bd615d5e">
+<link rel="stylesheet" href="styles.css?v=11f8c4198f">
 </head>
 <body>
+<!-- 시작 화면: 파일을 받는 동안 보인다. 지난번과 다른 판을 받는 중이면 「업데이트 중입니다」로 바뀐다(main.js 가 걷는다) -->
+<div id="boot" class="boot">
+  <b class="boot-name">모두의 픽셀왕국1</b>
+  <p class="boot-msg" id="boot-msg">불러오는 중입니다…</p>
+  <div class="boot-bar"><i></i></div>
+  <p class="boot-ver" id="boot-ver"></p>
+</div>
+<script>
+/* 이 판의 이름표 PK.RELEASE = { ver 버전, at 만든 때, tag 내용 꼬리표, label 화면에 적는 글, updated 지난번에 연 판과 다른가 }.
+   배포본을 만들 때 tools/build-dist.js 가 아래 따옴표 자리를 채운다. 개발본에서는 채우지 않아 "개발판"으로 나온다. */
+(function () {
+  var PK = (window.PK = window.PK || {}), R = {"ver":"1.0.16","at":"2026.12.30 11:24","tag":"c0232a06be"}, last = null, had = false;
+  if (typeof R === 'string') R = { ver: '', at: '', tag: '' };
+  try { last = localStorage.getItem('pixel-kingdom-build'); had = !!localStorage.getItem('pixel-kingdom-save-v1'); } catch (e) { /* 저장 불가 환경 */ }
+  R.label = R.tag ? '버전 ' + R.ver + ' · ' + R.at : '개발판';
+  // 지난번에 연 판과 다르면 업데이트다. 이 표시가 생기기 전부터 하던 사람(저장은 있는데 판 기록이 없다)도 업데이트로 본다
+  R.updated = !!R.tag && (last ? last !== R.tag : had);
+  R.t0 = Date.now();
+  PK.RELEASE = R;
+  if (R.updated) document.getElementById('boot-msg').textContent = '업데이트 중입니다…';
+  document.getElementById('boot-ver').textContent = R.label;
+})();
+</script>
 <div id="app">
 
   <!-- 타이틀 -->
@@ -21,6 +44,7 @@
       <p class="title-sub">신라의 삼국 통일 타워 디펜스 · 백제 → 고구려 → 당나라 · 24스테이지</p>
       <div class="title-btns" id="title-btns"></div>
       <p class="title-foot" id="title-foot"></p>
+      <p class="title-ver" id="title-ver"></p>
     </div>
     <div class="title-parade" id="title-parade"></div>
   </section>
@@ -98,7 +122,7 @@
 <script src="src/ui-story.js?v=676e706d6a"></script>
 <script src="src/ui-stage.js?v=28586fe6d2"></script>
 <script src="src/ui-duel.js?v=d03b6d5f9e"></script>
-<script src="src/ui-meta.js?v=ff796b3410"></script>
-<script src="src/main.js?v=1155ac5003"></script>
+<script src="src/ui-meta.js?v=53fb177a71"></script>
+<script src="src/main.js?v=ccca7cc1b4"></script>
 </body>
 </html>
