@@ -66,7 +66,7 @@
         if (!c) { finish(); return; }
         const bar = el('i'), row = moves(pick);
         let left = c.limit, last = 0, closed = false;
-        fill(el('p', { class: 'dl-tell', text: B.name + (josa(B.name) ? '이 ' : '가 ') + c.say }), el('div', { class: 'dl-time' }, bar), row);
+        fill(el('p', { class: 'dl-tell', text: B.name + PK.josa(B.name, '이 ', '가 ') + c.say }), el('div', { class: 'dl-time' }, bar), row);
         pose(foe, c.feint ? 'feint-' + c.tell : c.tell); A.play('focus');
         st.keys = (i) => pick(MOVES[i][0]);
         const tick = (ts) => {
@@ -121,8 +121,6 @@
     A.play('bossWave');
     intro();
   }
-  // 이름 끝 글자에 받침이 있는지('이/가'를 고르려고)
-  function josa(name) { const c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 > 0; }
 
   // 전투가 새로 시작될 때: 남아 있던 창의 시계와 단추를 끊는다(창 자체는 U.closeAll 이 치운다)
   function reset() { if (live) live.stop(); }

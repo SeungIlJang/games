@@ -68,4 +68,6 @@
     }
   }
   PK.Path = Path;
+  // 이름 끝 글자에 받침이 있으면 앞의 말, 없으면 뒤의 말('이/가', '을/를')
+  PK.josa = function (name, a, b) { const c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 > 0 ? a : b; };
 })();

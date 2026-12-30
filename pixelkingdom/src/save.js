@@ -11,7 +11,8 @@
       stages: {},            // { [id]: { stars, lives, time } }
       upg: {},               // { arrow: 0~5, ... }
       heroXp: {},            // 영웅별 누적 경험치 (syncHeroes 가 채운다)
-      hero: PK.HERO_ORDER[0],
+      hero: PK.HERO_ORDER[0],        // 맨 먼저 나서는 영웅 (= party[0])
+      party: [PK.HERO_ORDER[0]],     // 함께 출전하는 영웅들(셋까지). 앞에 있는 영웅부터 나선다
       diff: 'normal',
       seen: {},              // 만난 적
       tips: {},              // 본 안내
@@ -42,7 +43,7 @@
         const raw = localStorage.getItem(KEY);
         if (raw) {
           const d = JSON.parse(raw), f = fresh();
-          if (d && d.v === 1) { for (const k in f) if (d[k] === undefined) d[k] = f[k]; renameHeroes(d); S.data = d; }
+          if (d && d.v === 1) { if (d.party === undefined) d.party = [d.hero]; for (const k in f) if (d[k] === undefined) d[k] = f[k]; renameHeroes(d); S.data = d; }
         }
       } catch (e) { /* 저장 불가 환경 */ }
       S.syncHeroes();
@@ -70,14 +71,29 @@
         const base = PK.HERO_XP[PK.HEROES[id].startLevel - 1];
         if (S.data.heroXp[id] == null || S.data.heroXp[id] < base) S.data.heroXp[id] = base;
       }
-      if (!PK.HEROES[S.data.hero] || !S.heroUnlocked(S.data.hero)) S.data.hero = PK.HERO_ORDER[0];
+      // 출전 명단: 없는 영웅은 빼고, 빈자리는 레벨이 높은(같으면 나중에 합류한) 영웅으로 채운다
+      const can = PK.HERO_ORDER.filter((id) => S.heroUnlocked(id));
+      const p = (Array.isArray(S.data.party) ? S.data.party : []).filter((id, i, a) => can.indexOf(id) >= 0 && a.indexOf(id) === i).slice(0, PK.PARTY_MAX);
+      const rest = can.filter((id) => p.indexOf(id) < 0).sort((a, b) => S.heroLevel(b) - S.heroLevel(a) || can.indexOf(b) - can.indexOf(a));
+      while (p.length < PK.PARTY_MAX && rest.length) p.push(rest.shift());
+      S.data.party = p; S.data.hero = p[0];
+    },
+    // 명단의 i번째 자리에 영웅을 넣는다. 이미 다른 자리에 있으면 두 자리를 맞바꾼다
+    setParty(i, id) {
+      const p = S.data.party;
+      if (!S.heroUnlocked(id) || i < 0 || i >= p.length) return;
+      const j = p.indexOf(id);
+      if (j >= 0) p[j] = p[i];
+      p[i] = id; S.data.hero = p[0];
+      S.save();
     },
 
-    // 스테이지 결과 기록. 돌려주는 값: { first, newStars, xp, levelBefore, levelAfter, newHeroes }
-    record(sid, won, lives, time, heroId, kills, diff, duels) {
-      const d = S.data, out = { first: false, newStars: 0, xp: 0, levelBefore: 0, levelAfter: 0, newHeroes: [] };
+    // 스테이지 결과 기록. party = 출전한 영웅들, duels = 이긴 일기토 [{ boss, hero }]
+    //   돌려주는 값: { first, newStars, heroes: [{ id, xp, before, after }], restXp, restN, newHeroes }
+    record(sid, won, lives, time, party, kills, diff, duels) {
+      const d = S.data, out = { first: false, newStars: 0, heroes: [], restXp: 0, restN: 0, newHeroes: [] };
       d.stats.kills += kills || 0;
-      for (const b of duels || []) d.duels[b] = (d.duels[b] || 0) + 1;
+      for (const w of duels || []) d.duels[w.boss] = (d.duels[w.boss] || 0) + 1;
       if (won) d.stats.wins++; else d.stats.losses++;
       const before = PK.HERO_ORDER.filter((h) => S.heroUnlocked(h));
       if (won) {
@@ -89,13 +105,13 @@
         d.stages[sid].hard = hard;
         out.stars = stars;
       }
-      if (heroId && PK.stageCaps(sid).hero) {
-        const base = PK.stageXp(sid);
-        // 일기토에서 이기면 경험치를 더 얻는다
-        out.xp = Math.round((won ? (out.first ? base : base * 0.4) : base * 0.15) * (duels && duels.length ? 1 + PK.DUEL.xp : 1));
-        out.levelBefore = S.heroLevel(heroId);
-        d.heroXp[heroId] = (d.heroXp[heroId] || 0) + out.xp;
-        out.levelAfter = S.heroLevel(heroId);
+      if (party && party.length && PK.stageCaps(sid).hero) {
+        const base = PK.stageXp(sid), xp = won ? (out.first ? base : base * 0.4) : base * 0.15;
+        const give = (id, v) => { const before = S.heroLevel(id); d.heroXp[id] = (d.heroXp[id] || 0) + v; return { id, xp: v, before, after: S.heroLevel(id) }; };
+        // 출전한 무사는 저마다 전부, 남아 있던 무사는 그 일부를 얻는다. 일기토에서 이긴 무사는 더 얻는다
+        for (const id of party) out.heroes.push(give(id, Math.round(xp * (1 + (duels || []).filter((w) => w.hero === id).length * PK.DUEL.xp))));
+        out.restXp = Math.round(xp * PK.XP_REST);
+        for (const id of before) if (party.indexOf(id) < 0) { give(id, out.restXp); out.restN++; }
       }
       S.syncHeroes();
       out.newHeroes = PK.HERO_ORDER.filter((h) => S.heroUnlocked(h) && before.indexOf(h) < 0);

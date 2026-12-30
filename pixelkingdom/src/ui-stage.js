@@ -15,6 +15,7 @@
     gold: '적을 쓰러뜨리면 골드를 얻습니다. 골드가 모이면 탑을 더 짓거나, 지은 탑을 눌러 강화하세요.',
     early: '다음 웨이브를 미리 부르면 남은 시간만큼 보너스 골드를 받습니다. 여유가 있을 때만 누르세요.',
     reinf: '아래의 「증원군」을 누른 뒤 길 위를 누르면 임시 병사가 나타나 적을 막아 줍니다.',
+    swap: '영웅이 둘 이상이면 함께 출전합니다. 전장에는 한 명만 서고, 아래의 작은 얼굴을 누르면 교대합니다. 밖에서 쉬는 영웅은 천천히 회복합니다.',
     hero: '영웅이 합류했습니다! 스스로 적을 찾아 싸웁니다. 영웅을 누른 뒤 원하는 곳을 누르면 그 자리를 지킵니다. 기술은 아래 버튼으로 씁니다.',
     stance: '이제 영웅이 스스로 적을 찾아 돌격합니다. 「돌격 중」 버튼을 누르거나 영웅에게 자리를 정해 주면 그 자리를 지킵니다.',
     duel: '적장이 나타났습니다! 「일기토」를 누르면 영웅이 적장에게 일대일로 겨루기를 청합니다. 이기면 적장의 체력이 크게 깎입니다.',
@@ -71,9 +72,9 @@
     halt();
     stage = PK.stageById(sid);
     const caps = PK.stageCaps(sid), d = Save.data;
-    const hero = caps.hero ? { id: d.hero, level: Save.heroLevel(d.hero) } : null;
-    cfg = { sid, diff: d.diff, heroId: hero ? hero.id : null };
-    game = new PK.Game(stage, { mods: Save.mods(), diff: d.diff, hero, seed: 1 + Math.floor(Math.random() * 99999) });
+    const party = caps.hero ? d.party.map((id) => ({ id, level: Save.heroLevel(id) })) : null;
+    cfg = { sid, diff: d.diff, party: party ? party.map((p) => p.id) : [] };
+    game = new PK.Game(stage, { mods: Save.mods(), diff: d.diff, party, seed: 1 + Math.floor(Math.random() * 99999) });
     ui.sel = null; ui.hintSpot = -1; ui.rangePreview = null; ui.arm = null; ui.pointer = null; ui.nextPaths = [];
     paused = false; ended = false; endTimer = 0; sellArm = null;
     speed = d.speed === 2 ? 2 : 1;
@@ -120,7 +121,7 @@
     halt();
     const g = game;
     PK.Meta.showResult({ sid: stage.id, won: g.won, lives: g.lives, livesMax: g.livesMax, time: g.time, kills: g.stats.kills, bonus: g.stats.bonus,
-      leaked: g.stats.leaked, wave: g.waveIndex + 1, waves: g.waves.length, heroId: cfg.heroId, diff: cfg.diff, duels: g.duelsWon || [] });
+      leaked: g.stats.leaked, wave: g.waveIndex + 1, waves: g.waves.length, party: cfg.party, diff: cfg.diff, duels: g.duelsWon || [] });
   }
 
   /* ── 엔진 이벤트 → 효과·소리 ── */
@@ -186,7 +187,12 @@
       case 'uhit': if (e.hero || Math.random() < 0.5) R.burst(e.x, e.y - 4, '#e05a4a', { n: e.hero ? 4 : 2, speed: e.hero ? 60 : 40, life: 0.25, size: 2 }); A.play('uhit'); break;
       case 'udead':
         R.burst(e.x, e.y, e.color, { n: 10, speed: 80, life: 0.5 }); A.play('udead');
-        if (e.hero) banner('영웅이 쓰러졌다 — ' + PK.HERO_RESPAWN + '초 뒤 부활', 'warn', 2);
+        if (e.hero) banner(PK.HEROES[game.hero.heroId].name + josa(PK.HEROES[game.hero.heroId].name, '이', '가') + ' 쓰러졌다', 'warn', 2, game.party.some((u) => !u.dead) ? '다음 영웅이 곧 들어온다' : PK.HERO_RESPAWN + '초 뒤 부활');
+        break;
+      case 'swap':
+        R.ring(e.x, e.y, 46, e.color, 0.5, 4, true); R.burst(e.x, e.y - 6, e.color, { n: 18, speed: 130, life: 0.5 });
+        R.float(e.x, e.y - 46, PK.HEROES[e.to].name + ' 등장!', '#ffffff', 14, 1.1); A.play('revive');
+        heroChanged();
         break;
       case 'uexpire': R.burst(e.x, e.y, '#9fd0ff', { n: 6, speed: 40, life: 0.35 }); break;
       case 'melee': {
@@ -250,6 +256,7 @@
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => b.classList.remove('on'), (dur || 1.6) * 1000);
   }
+  const josa = PK.josa;
   function flash(node, cls) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
   function deny(msg) { A.play('deny'); if (msg) banner(msg, 'warn', 1.1); }
   function clearOverlay() {
@@ -271,6 +278,7 @@
     if (sid === 1) { if (tip('build')) ui.hintSpot = 0; }
     else if (game.hero && tip('hero')) { Save.data.tips.stance = 1; Save.save(); }
     else if (game.hero && tip('stance')) { /* 예전부터 하던 사람에게: 영웅이 움직이는 방식이 바뀌었다 */ }
+    else if (game.party.length > 1 && tip('swap')) { /* 교대 안내 */ }
     else if (caps.spells.meteor && tip('meteor')) { /* 불벼락 안내 */ }
     else if (sid >= 4 && tip('pause')) { /* 일시정지 안내 */ }
     else if (Object.keys(caps.specs).length && tip('spec')) { /* 특화 안내 */ }
@@ -294,6 +302,27 @@
   }
   function buildHud() {
     dom.name.textContent = stage.id + '. ' + stage.name;
+    buildHeroCard(); buildBench();
+    dom.spells.innerHTML = '';
+    dom.spellBtns = {};
+    for (const id of PK.SPELL_ORDER) {
+      if (!game.spells[id].enabled) continue;
+      const D = PK.SPELLS[id], b = cdButton(id, D.name, D.key, D.color);
+      b.el.addEventListener('click', () => armSpell(id));
+      dom.spellBtns[id] = b; dom.spells.appendChild(b.el);
+    }
+    dom.spells.classList.toggle('off', !Object.keys(dom.spellBtns).length);
+  }
+  // 전장의 영웅이 바뀌었다: 고르던 것을 풀고 카드를 새로 그린다
+  function heroChanged() {
+    if (ui.arm && ui.arm.kind === 'skill') ui.arm = null;
+    if (ui.sel && ui.sel.kind === 'hero') ui.sel = null;
+    updateArmHint();
+    for (const k of ['hhp', 'hst', 'hdead', 'hsel', 'stance', 'duel']) delete cache[k];
+    dom.heroCard.classList.remove('dead', 'sel');
+    buildHeroCard(); buildBench();
+  }
+  function buildHeroCard() {
     const hc = dom.heroCard, h = game.hero;
     hc.innerHTML = '';
     hc.classList.toggle('off', !h);
@@ -315,15 +344,32 @@
       });
       hc.append(face, el('div', { class: 'hero-info' }, el('b', { text: H.name }), el('div', { class: 'hpbar' }, dom.heroHp), dom.heroState), sk);
     }
-    dom.spells.innerHTML = '';
-    dom.spellBtns = {};
-    for (const id of PK.SPELL_ORDER) {
-      if (!game.spells[id].enabled) continue;
-      const D = PK.SPELLS[id], b = cdButton(id, D.name, D.key, D.color);
-      b.el.addEventListener('click', () => armSpell(id));
-      dom.spellBtns[id] = b; dom.spells.appendChild(b.el);
+  }
+  // 밖에서 쉬는 영웅들: 얼굴을 누르면 교대한다
+  function buildBench() {
+    const box = dom.bench;
+    box.innerHTML = ''; dom.benchBtns = [];
+    game.party.forEach((u, i) => {
+      if (u === game.hero) return;
+      const H = PK.HEROES[u.heroId], key = String(3 + dom.benchBtns.length), hp = el('i'), num = el('span', { class: 'cdnum' }), cd = el('i', { class: 'cd' });
+      const b = el('button', { class: 'bench-btn', type: 'button', title: H.name + ' 교대 (' + key + ')', style: '--c:' + H.color }, R.icon('hero', u.heroId, 36), cd, el('span', { class: 'bench-hp' }, hp), num, el('kbd', { text: key }));
+      b.addEventListener('click', () => swapTo(i));
+      dom.benchBtns.push({ el: b, u, i, hp, num, cd, last: '' });
+      box.appendChild(b);
+    });
+    box.classList.toggle('off', !dom.benchBtns.length);
+  }
+  function updBench() {
+    const g = game;
+    for (const b of dom.benchBtns) {
+      const u = b.u, w = Math.round((u.dead ? 0 : u.hp / u.hpMax) * 100), wait = u.dead ? u.respT : g.hero.dead ? 0 : Math.max(0, g.swapT);
+      const c = u.dead ? 100 : Math.round((wait / PK.HERO_SWAP) * 100), n = wait > 0 ? Math.ceil(wait) : 0, key = w + '/' + c + '/' + n + (u.dead ? 'x' : '');
+      if (b.last === key) continue;
+      b.last = key;
+      b.hp.style.width = w + '%'; b.hp.className = w > 50 ? '' : w > 25 ? 'mid' : 'low';
+      b.cd.style.height = c + '%'; b.num.textContent = u.dead ? n : '';
+      b.el.classList.toggle('dead', u.dead); b.el.classList.toggle('ready', !u.dead && wait <= 0);
     }
-    dom.spells.classList.toggle('off', !Object.keys(dom.spellBtns).length);
   }
   // 적장이 있는 동안에는 웨이브 미리보기 자리에 일기토 단추를 둔다(전장을 가리지 않게)
   function drawDuel() {
@@ -375,7 +421,7 @@
     if (h) {
       const f = h.dead ? 0 : h.hp / h.hpMax, w = Math.round(f * 100);
       if (cache.hhp !== w) { cache.hhp = w; dom.heroHp.style.width = w + '%'; dom.heroHp.className = f > 0.5 ? '' : f > 0.25 ? 'mid' : 'low'; }
-      setText('hst', dom.heroState, h.dead ? '부활까지 ' + Math.ceil(h.respT) + '초' : h.tired && h.stance === 'charge' ? '추스르는 중' : Math.ceil(h.hp) + ' / ' + h.hpMax);
+      setText('hst', dom.heroState, h.dead ? (g.party.some((u) => !u.dead) ? '곧 교대' : '부활까지 ' + Math.ceil(h.respT) + '초') : h.tired && h.stance === 'charge' ? '추스르는 중' : Math.ceil(h.hp) + ' / ' + h.hpMax);
       if (cache.stance !== h.stance) {
         cache.stance = h.stance;
         const ch = h.stance === 'charge', col = ch ? '#ff8a6b' : '#7fb2ff';
@@ -388,6 +434,7 @@
       if (h.dead && selH) select(null);
       if (h.dead && ui.arm && ui.arm.kind === 'skill') { ui.arm = null; updateArmHint(); }
       h.skills.forEach((s, i) => updCd(dom.skillBtns[i], s.unlocked ? s.cdT : 0, s.def.cd, !!(ui.arm && ui.arm.kind === 'skill' && ui.arm.idx === i), h.dead || !s.unlocked));
+      updBench();
     }
     drawDuel();
     for (const id in dom.spellBtns) { const sp = g.spells[id]; updCd(dom.spellBtns[id], sp.cdT, sp.cd, !!(ui.arm && ui.arm.kind === 'spell' && ui.arm.id === id), false); }
@@ -606,6 +653,15 @@
     closeTip('stance'); closeTip('hero');
     game.heroStance(h.stance === 'charge' ? 'hold' : 'charge');
   }
+  function swapTo(i) {
+    if (!game || game.over) return;
+    const u = game.party[i];
+    if (!u || u === game.hero) return;
+    if (u.dead) { deny('아직 회복하지 못했습니다'); return; }
+    if (!game.canSwap(i)) { deny('조금 뒤에 다시 교대할 수 있습니다'); return; }
+    closeTip('swap');
+    game.heroSwap(i);
+  }
   function openDuel(e) {
     if (!game || game.over || U.modalOpen()) return;
     e = e || game.duelTargets()[0];
@@ -689,7 +745,7 @@
   function init() {
     const ids = { name: 'hud-name', lives: 'hud-lives', gold: 'hud-gold', wave: 'hud-wave', chipLife: 'chip-life', chipGold: 'chip-gold', btnWave: 'btn-wave', btnSpeed: 'btn-speed',
       btnPause: 'btn-pause', btnMenu: 'btn-menu', field: 'field', cv: 'cv', overlay: 'overlay', banner: 'banner', tip: 'tip', toasts: 'toasts', armhint: 'armhint', paused: 'paused',
-      popup: 'popup', heroCard: 'hero-card', spells: 'spells', preview: 'preview', bar: 'bar', duelbox: 'duelbox' };
+      popup: 'popup', heroCard: 'hero-card', spells: 'spells', preview: 'preview', bar: 'bar', duelbox: 'duelbox', bench: 'bench' };
     for (const k in ids) dom[k] = document.getElementById(ids[k]);
     R.init(dom.cv);
     dom.btnWave.addEventListener('click', callWave);
@@ -721,6 +777,8 @@
         case 'KeyQ': useSkill(0); break;
         case 'KeyW': useSkill(1); break;
         case 'KeyE': toggleStance(); break;
+        case 'Digit3': case 'Numpad3': if (dom.benchBtns[0]) swapTo(dom.benchBtns[0].i); break;
+        case 'Digit4': case 'Numpad4': if (dom.benchBtns[1]) swapTo(dom.benchBtns[1].i); break;
         case 'KeyD': if (game.duelTargets().length) openDuel(); break;
         case 'Digit1': case 'Numpad1': armSpell('meteor'); break;
         case 'Digit2': case 'Numpad2': armSpell('reinf'); break;

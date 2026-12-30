@@ -356,7 +356,31 @@
   PK.HERO_ORDER = Object.keys(PK.HEROES).sort((a, b) => PK.HEROES[a].unlockAfter - PK.HEROES[b].unlockAfter);
   PK.NATIONS = ['신라', '백제', '고구려'];
   PK.HERO_RESPAWN = 15;
+  PK.PARTY_MAX = 3;           // 함께 출전하는 영웅
+  PK.HERO_SWAP = 10;          // 교대한 뒤 다시 교대할 수 있을 때까지
+  PK.HERO_ENTER = 4;          // 쓰러지고 나서 다음 영웅이 들어올 때까지
+  PK.HERO_BENCH_HEAL = 0.025; // 밖에서 쉬는 영웅이 1초에 회복하는 체력의 몫
   PK.HERO_REST = [0.25, 0.7]; // 돌격하던 영웅이 물러나는 체력 · 다시 나서는 체력
+
+  /* ── 인연: 함께 출전하면 두 사람의 능력(체력·피해·기술)이 오른다 ── */
+  PK.BOND_POWER = 0.08;
+  PK.BONDS = [
+    { ids: ['yushin', 'chunchu'], name: '통일을 함께 꿈꾼 벗' },
+    { ids: ['yushin', 'munmu'], name: '외삼촌과 조카' },
+    { ids: ['yushin', 'gwanchang'], name: '황산벌의 신라군' },
+    { ids: ['chunchu', 'munmu'], name: '아버지와 아들' },
+    { ids: ['jinheung', 'isabu'], name: '진흥왕과 그의 장군' },
+    { ids: ['munmu', 'bogo'], name: '바다를 지킨 두 사람' },
+    { ids: ['uija', 'gyebaek'], name: '백제의 마지막 임금과 장군' },
+    { ids: ['geunchogo', 'uija'], name: '백제의 전성기와 마지막' },
+    { ids: ['geunchogo', 'jumong'], name: '온조의 아버지와 온조의 후손' },
+    { ids: ['gwanggaeto', 'jangsu'], name: '아버지와 아들' },
+    { ids: ['jumong', 'gwanggaeto'], name: '고구려를 세운 왕과 넓힌 왕' },
+    { ids: ['gaesomun', 'manchun'], name: '당나라를 막아선 두 사람' },
+    { ids: ['gaesomun', 'eulji'], name: '수나라와 당나라를 막은 장군' },
+    { ids: ['ondal', 'eulji'], name: '영양왕 때의 두 장군' },
+  ];
+  PK.partyBonds = (ids) => PK.BONDS.filter((b) => b.ids.every((id) => ids.indexOf(id) >= 0));
 
   // 누적 경험치 → 레벨(1~10)
   PK.HERO_XP = [0, 65, 279, 653, 1196, 1910, 2800, 3869, 5121, 6557];
@@ -368,6 +392,7 @@
   PK.heroStatMul = (lvl) => 1 + 0.16 * (lvl - 1);
   PK.heroSkillMul = (lvl) => 1 + 0.25 * (lvl - 1);
   PK.stageXp = (sid) => 50 + 22 * sid;
+  PK.XP_REST = 0.25; // 출전하지 않은 무사가 나눠 받는 경험치의 몫(출전한 무사는 저마다 전부 받는다)
 
   /* ── 주문 ─────────────────────────────────────────────────── */
   PK.SPELLS = {

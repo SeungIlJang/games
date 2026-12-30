@@ -173,8 +173,14 @@
       this.spellScale = PK.spellScale(stage.id);
       this.spells = {};
       for (const id of PK.SPELL_ORDER) this.spells[id] = { id, enabled: !!this.caps.spells[id], cd: PK.SPELLS[id].cd * this.mods.spellCd, cdT: 0 };
-      this.hero = null;
-      if (this.caps.hero && opts.hero) this.spawnHero(opts.hero.id, opts.hero.level);
+      // 출전한 영웅들(셋까지). 전장에는 hero 한 명만 서고, 나머지는 밖에서 쉬다가 교대한다
+      this.hero = null; this.party = []; this.swapT = 0; this.enterT = 0;
+      const team = opts.party || (opts.hero ? [opts.hero] : []);
+      if (this.caps.hero && team.length) {
+        const ids = team.map((p) => p.id);
+        for (const p of team) this.party.push(this.makeHero(p.id, p.level, 1 + PK.BOND_POWER * PK.partyBonds(ids).filter((b) => b.ids.indexOf(p.id) >= 0).length));
+        this.hero = this.party[0]; this.units.push(this.hero);
+      }
     }
     rand(a, b) { return a + this.rnd() * (b - a); }
     ev(t, o) { if (this.quiet) return; o = o || {}; o.t = t; this.events.push(o); }
@@ -266,32 +272,69 @@
     }
 
     /* 병사·영웅 공통 유닛 */
-    makeUnit(o) {
-      const u = { id: this.nextId++, kind: o.kind, x: o.x, y: o.y, rally: { x: o.rx, y: o.ry }, r: o.r || 8,
+    makeUnit(o) { const u = this.newUnit(o); this.units.push(u); return u; }
+    newUnit(o) {
+      return { id: this.nextId++, kind: o.kind, x: o.x, y: o.y, rally: { x: o.rx, y: o.ry }, r: o.r || 8,
         hpMax: o.hp, hp: o.hp, armor: o.armor || 0, dmgMin: o.dmg[0], dmgMax: o.dmg[1], cd: o.cd || 1, atkT: 0.2,
         speed: o.speed || 80, aggro: o.aggro || 62, enemy: null, dead: false, idleT: 0, regen: o.regen || 0,
         owner: o.owner || null, expire: o.expire || 0, ranged: o.ranged || null, rT: 0.3,
         armorBuff: 0, haste: 1, buffT: 0, color: o.color || '#7fb2ff', face: 1, swingT: 0 };
-      this.units.push(u);
-      return u;
     }
     release(u) {
       if (u.enemy) { if (u.enemy.blockedBy === u) u.enemy.blockedBy = null; u.enemy = null; }
     }
-    spawnHero(id, level) {
-      const H = PK.HEROES[id], b = H.base, m = PK.heroStatMul(level) * this.mods.hero.power;
+    makeHero(id, level, bond) {
+      const H = PK.HEROES[id], b = H.base, m = PK.heroStatMul(level) * this.mods.hero.power * (bond || 1);
       const p0 = this.paths[0];
       const st = p0.pos(Math.min(p0.total * 0.32, 520));
-      const u = this.makeUnit({ kind: 'hero', x: st.x, y: st.y, rx: st.x, ry: st.y, r: 12, hp: Math.round(b.hp * m), armor: b.armor,
+      const u = this.newUnit({ kind: 'hero', x: st.x, y: st.y, rx: st.x, ry: st.y, r: 12, hp: Math.round(b.hp * m), armor: b.armor,
         dmg: [b.dmg[0] * m, b.dmg[1] * m], cd: b.cd, speed: b.speed, aggro: b.aggro, regen: 0, color: H.color,
         ranged: b.ranged ? { range: b.ranged.range, dmgMin: b.ranged.dmg[0] * m, dmgMax: b.ranged.dmg[1] * m, cd: b.ranged.cd, dmgType: b.ranged.type,
           splash: b.ranged.splash || 0, ps: b.ranged.ps, air: true, proj: b.ranged.type === 'magic' ? 'bolt' : 'arrow', fx: null, pierce: 0, crit: null } : null });
-      u.heroId = id; u.level = level; u.respT = 0;
+      u.heroId = id; u.level = level; u.respT = 0; u.bond = bond || 1;
       // 태세: 돌격(charge)이면 적을 찾아다니고, 수비(hold)면 정한 자리를 지킨다. home = 할 일이 없을 때 돌아갈 자리
       u.home = { x: st.x, y: st.y }; u.stance = 'charge'; u.tired = false;
       u.skills = H.skills.map((sk) => ({ def: sk, cdT: 0, unlocked: level >= sk.lvl }));
-      this.hero = u;
       return u;
+    }
+    /* 교대: 전장의 영웅이 물러나고 밖에 있던 영웅이 그 자리로 들어온다. 저마다 체력과 기술 시간을 따로 갖고, 밖에서는 천천히 회복한다 */
+    canSwap(i) { const u = this.party[i]; return !!(u && u !== this.hero && !u.dead && !this.over && !this.duel && (this.swapT <= 0 || this.hero.dead)); }
+    heroSwap(i) {
+      if (!this.canSwap(i)) return false;
+      this.enterHero(this.party[i]);
+      return true;
+    }
+    enterHero(u) {
+      const h = this.hero, at = h.dead ? h.home : h;
+      this.release(h);
+      this.units = this.units.filter((x) => x !== h);
+      u.x = clamp(at.x, 12, PK.W - 12); u.y = clamp(at.y, 12, PK.H - 12);
+      u.home = { x: h.home.x, y: h.home.y }; u.stance = h.stance; u.tired = false; u.prey = null;
+      u.rally = u.stance === 'hold' ? { x: u.home.x, y: u.home.y } : { x: u.x, y: u.y };
+      u.enemy = null; u.idleT = 0; u.atkT = 0.2; u.rT = 0.2; u.armorBuff = 0; u.haste = 1; u.buffT = 0;
+      this.units.push(u); this.hero = u;
+      this.swapT = PK.HERO_SWAP; this.enterT = 0;
+      this.ev('swap', { x: u.x, y: u.y, from: h.heroId, to: u.heroId, color: u.color });
+    }
+    updateParty(dt) {
+      if (this.swapT > 0) this.swapT -= dt;
+      for (const u of this.party) {
+        for (const s of u.skills) if (s.cdT > 0) s.cdT -= dt;
+        if (u.dead) {
+          u.respT -= dt;
+          if (u.respT > 0) continue;
+          u.dead = false; u.hp = u.hpMax; u.enemy = null; u.idleT = 0; u.tired = false;
+          if (u === this.hero) { u.x = u.rally.x = u.home.x; u.y = u.rally.y = u.home.y; this.ev('revive', { x: u.x, y: u.y }); }
+        } else if (u !== this.hero && u.hp < u.hpMax) u.hp = Math.min(u.hpMax, u.hp + u.hpMax * PK.HERO_BENCH_HEAL * dt);
+      }
+      // 쓰러지면 밖에 있던 다음 영웅이 곧 들어온다
+      if (this.hero && this.hero.dead && this.party.length > 1) {
+        if (this.enterT > 0) this.enterT -= dt;
+        if (this.enterT <= 0) {
+          const at = this.party.indexOf(this.hero), n = this.party.length;
+          for (let k = 1; k < n; k++) { const u = this.party[(at + k) % n]; if (!u.dead) { this.enterHero(u); break; } }
+        }
+      }
     }
     heroMove(x, y) {
       const h = this.hero;
@@ -357,7 +400,7 @@
       if (!h || h.dead || this.over) return false;
       const s = h.skills[i];
       if (!s || !s.unlocked || s.cdT > 0) return false;
-      const d = s.def, km = PK.heroSkillMul(h.level) * this.mods.hero.power;
+      const d = s.def, km = PK.heroSkillMul(h.level) * this.mods.hero.power * h.bond;
       if (d.kind === 'aoe') {
         let cx = h.x, cy = h.y;
         if (!d.self) {
@@ -432,7 +475,7 @@
       this.duel = null;
       (e.duels = e.duels || {})[h.heroId] = d.wins;
       const out = { won, wins: d.wins, cut, rival: d.rival, killed: false, fell: false, boss: e.type, heroId: h.heroId };
-      if (won) { e.duelWon = true; e.stunT = Math.max(e.stunT, D.stun); this.stats.duels = (this.stats.duels || 0) + 1; (this.duelsWon = this.duelsWon || []).push(e.type); }
+      if (won) { e.duelWon = true; e.stunT = Math.max(e.stunT, D.stun); this.stats.duels = (this.stats.duels || 0) + 1; (this.duelsWon = this.duelsWon || []).push({ boss: e.type, hero: h.heroId }); }
       this.ev('duel', { won, wins: d.wins, cut, x: e.x, y: e.y, r: e.r, hx: h.x, hy: h.y, color: h.color, boss: e.type });
       if (cut) { e.hp -= cut; if (e.hp <= 0) { this.kill(e, h); out.killed = true; } }
       if (d.wins === 0) { h.armorBuff = 0; this.damageUnit(h, h.hpMax * 99, e); out.fell = true; }
@@ -617,7 +660,7 @@
       if (u.hp <= 0) {
         u.dead = true; u.hp = 0;
         this.release(u);
-        if (u.kind === 'hero') u.respT = PK.HERO_RESPAWN;
+        if (u.kind === 'hero') { u.respT = PK.HERO_RESPAWN; this.enterT = PK.HERO_ENTER; }
         this.ev('udead', { x: u.x, y: u.y, hero: u.kind === 'hero', color: u.color });
       }
     }
@@ -736,14 +779,7 @@
         }
       }
       for (const u of this.units) if (!u.dead) this.updateUnit(u, dt);
-      const h = this.hero;
-      if (h) {
-        if (h.dead) {
-          h.respT -= dt;
-          if (h.respT <= 0) { h.dead = false; h.hp = h.hpMax; h.x = h.rally.x = h.home.x; h.y = h.rally.y = h.home.y; h.enemy = null; h.idleT = 0; this.ev('revive', { x: h.x, y: h.y }); }
-        }
-        for (const s of h.skills) if (s.cdT > 0) s.cdT -= dt;
-      }
+      this.updateParty(dt);
       for (const t of this.towers) t.update(dt);
 
       for (const p of this.projectiles) {

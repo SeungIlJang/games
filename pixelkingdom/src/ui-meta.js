@@ -12,6 +12,7 @@
     '공중 적은 투석기와 병사가 건드리지 못합니다. 궁수탑과 법사탑을 길 가까이에 두세요.',
     '급할 때는 일시정지(❚❚)를 누르고 천천히 짓고 강화하세요.',
     '다음 웨이브 미리보기의 적 그림을 누르면 약점을 볼 수 있습니다.',
+    '영웅이 다치면 아래의 작은 얼굴을 눌러 교대하세요. 밖에서 쉬는 동안 회복합니다.',
     '적장이 버겁다면 「일기토」를 청해 보세요. 이기면 적장의 체력이 크게 깎입니다.',
   ];
 
@@ -90,6 +91,35 @@
     for (const b of PK.stageBosses(st)) ids.push(b);
     return ids;
   }
+  // 출전 명단: 위에는 나서는 순서대로 세 자리, 아래에는 합류한 영웅들. 자리를 고르고 얼굴을 누르면 그 자리에 들어간다
+  function partyEditor() {
+    const slots = el('div', { class: 'pt-slots' }), bonds = el('p', { class: 'pt-bond' }), row = el('div', { class: 'hero-pick' }), now = el('p', { class: 'hero-now' });
+    let cur = 0, look = Save.data.party[0];
+    const draw = () => {
+      const p = Save.data.party;
+      slots.innerHTML = ''; bonds.innerHTML = ''; row.innerHTML = ''; now.innerHTML = '';
+      const linked = PK.partyBonds(p);
+      p.forEach((id, i) => {
+        const H = PK.HEROES[id], up = linked.filter((b) => b.ids.indexOf(id) >= 0).length;
+        const b = el('button', { class: 'pt-slot' + (i === cur ? ' on' : ''), type: 'button', style: '--c:' + H.color }, el('em', { text: i ? i + 1 + '번째' : '먼저' }), R.icon('hero', id, 44),
+          el('span', null, el('b', { text: H.name }), el('small', { text: 'Lv' + Save.heroLevel(id) + (up ? ' · +' + Math.round(up * PK.BOND_POWER * 100) + '%' : '') })));
+        b.addEventListener('click', () => { A.play('ui'); cur = i; look = id; draw(); });
+        slots.appendChild(b);
+      });
+      for (const b of linked) bonds.appendChild(el('span', null, el('em', { text: '인연' }), b.ids.map((id) => PK.HEROES[id].name).join('·') + ' — ' + b.name));
+      const can = PK.HERO_ORDER.filter((id) => Save.heroUnlocked(id));
+      if (can.length > 1) for (const id of can) {
+        const at = p.indexOf(id);
+        const b = el('button', { class: 'hp-chip' + (at >= 0 ? ' on' : ''), type: 'button' }, R.icon('hero', id, 36), el('b', { text: PK.HEROES[id].name }), el('small', { text: 'Lv' + Save.heroLevel(id) }), at >= 0 ? el('em', { text: at + 1 }) : null);
+        b.addEventListener('click', () => { A.play('ui'); Save.setParty(cur, id); look = id; cur = (cur + 1) % p.length; draw(); });
+        row.appendChild(b);
+      }
+      const H = PK.HEROES[look];
+      now.append(el('b', { text: H.name }), ' ' + H.from + ' ' + H.rank + ' · ' + H.role + ' · 기술: ' + H.skills.map((s) => s.name).join(', '));
+    };
+    draw();
+    return el('div', { class: 'party' }, slots, bonds, row, now);
+  }
   function openBriefing(sid) {
     const st = PK.stageById(sid), w = PK.worldOf(st), caps = PK.stageCaps(sid), rec = Save.data.stages[sid];
     // 장의 첫 스테이지를 처음 열 때 그 장의 이야기를 먼저 들려준다(장면 'ch2'~'ch4')
@@ -123,25 +153,7 @@
       en.appendChild(b);
     }
     right.append(el('h3', { text: '등장하는 ' + w.foe + ' (눌러서 약점 보기)' }), en);
-    // 영웅 고르기
-    if (caps.hero) {
-      const row = el('div', { class: 'hero-pick' }), now = el('p', { class: 'hero-now' });
-      const draw = () => {
-        row.innerHTML = '';
-        for (const id of PK.HERO_ORDER) {
-          if (!Save.heroUnlocked(id)) continue;
-          const H = PK.HEROES[id];
-          const b = el('button', { class: 'hp-chip' + (Save.data.hero === id ? ' on' : ''), type: 'button' }, R.icon('hero', id, 36), el('b', { text: H.name }), el('small', { text: 'Lv' + Save.heroLevel(id) }));
-          b.addEventListener('click', () => { A.play('ui'); Save.data.hero = id; Save.save(); draw(); });
-          row.appendChild(b);
-        }
-        const H = PK.HEROES[Save.data.hero];
-        now.innerHTML = '';
-        now.append(el('b', { text: H.name }), ' ' + H.from + ' ' + H.rank + ' · ' + H.role + ' · 기술: ' + H.skills.map((s) => s.name).join(', '));
-      };
-      draw();
-      right.append(el('h3', { text: '함께 싸울 영웅' }), row, now);
-    }
+    if (caps.hero) right.append(el('h3', { text: '함께 싸울 영웅 (셋까지)' }), partyEditor());
     // 난이도
     const dseg = el('div', { class: 'seg' });
     const drawD = () => {
@@ -167,23 +179,26 @@
   }
 
   /* ── 결과 ── */
-  function xpBlock(heroId, out) {
-    const H = PK.HEROES[heroId], xp = Save.data.heroXp[heroId] || 0, lv = out.levelAfter;
-    const lo = PK.HERO_XP[lv - 1], hi = PK.HERO_XP[lv];
-    const f = hi ? PK.clamp((xp - lo) / (hi - lo), 0, 1) : 1;
-    const box = el('div', { class: 'xp' }, R.icon('hero', heroId, 40),
-      el('div', { class: 'xp-main' },
-        el('div', { class: 'xp-top' }, el('b', { text: H.name + '  Lv' + lv }), el('span', { text: '+' + out.xp + ' 경험치' })),
-        el('div', { class: 'hpbar xpbar' }, el('i', { style: 'width:' + Math.round(f * 100) + '%' })),
-        el('small', { text: hi ? '다음 레벨까지 ' + (hi - xp) : '최고 레벨' })));
-    if (out.levelAfter > out.levelBefore) {
-      const sk = H.skills.find((s) => s.lvl > out.levelBefore && s.lvl <= out.levelAfter && s.lvl > 1);
-      box.appendChild(el('p', { class: 'lvup', text: '레벨 업! Lv' + out.levelBefore + ' → Lv' + out.levelAfter + (sk ? ' · 새 기술 「' + sk.name + '」' : '') }));
+  function xpBlock(out) {
+    const box = el('div', { class: 'xps' }), ups = [];
+    for (const r of out.heroes) {
+      const H = PK.HEROES[r.id], xp = Save.data.heroXp[r.id] || 0, lo = PK.HERO_XP[r.after - 1], hi = PK.HERO_XP[r.after];
+      const f = hi ? PK.clamp((xp - lo) / (hi - lo), 0, 1) : 1;
+      box.appendChild(el('div', { class: 'xp', title: hi ? '다음 레벨까지 ' + (hi - xp) : '최고 레벨' }, R.icon('hero', r.id, 32),
+        el('div', { class: 'xp-main' },
+          el('b', { text: H.name }),
+          el('div', { class: 'hpbar xpbar' }, el('i', { style: 'width:' + Math.round(f * 100) + '%' })),
+          el('div', { class: 'xp-top' }, el('b', { text: 'Lv' + r.after }), el('span', { text: '+' + r.xp })))));
+      if (r.after > r.before) {
+        const sk = H.skills.find((s) => s.lvl > r.before && s.lvl <= r.after && s.lvl > 1);
+        ups.push(H.name + ' Lv' + r.before + ' → Lv' + r.after + (sk ? ' (새 기술 「' + sk.name + '」)' : ''));
+      }
     }
-    return box;
+    return el('div', { class: 'xpbox' }, box, ups.length ? el('p', { class: 'lvup', text: '레벨 업! ' + ups.join(' · ') }) : null,
+      out.restN ? el('p', { class: 'xp-rest', text: '남아 있던 무사 ' + out.restN + '명도 경험치 +' + out.restXp }) : null);
   }
   function showResult(res) {
-    const out = Save.record(res.sid, res.won, res.lives, res.time, res.heroId, res.kills, res.diff, res.duels);
+    const out = Save.record(res.sid, res.won, res.lives, res.time, res.party, res.kills, res.diff, res.duels);
     const st = PK.stageById(res.sid), next = PK.stageById(res.sid + 1);
     const body = el('div', { class: 'result ' + (res.won ? 'win' : 'lose') });
     const foot = [];
@@ -202,11 +217,11 @@
         el('span', null, '남은 생명 ', el('b', { text: res.lives + ' / ' + res.livesMax })), el('span', null, '걸린 시간 ', el('b', { text: PK.fmtTime(res.time) })),
         el('span', null, '처치 ', el('b', { text: res.kills })), res.bonus ? el('span', null, '조기 호출 ', el('b', { text: '+' + res.bonus })) : null,
         el('span', null, '난이도 ', el('b', { text: PK.DIFFS[res.diff].name }))));
-      if (out.xp) body.appendChild(xpBlock(res.heroId, out));
+      if (out.heroes.length) body.appendChild(xpBlock(out));
       const news = el('ul', { class: 'news' });
       if (out.newStars) news.appendChild(el('li', null, el('em', { text: '별 +' + out.newStars }), '지도의 「업그레이드」에서 쓸 수 있습니다. (남은 별 ' + Save.freeStars() + ')'));
-      for (const b of res.duels || []) news.appendChild(el('li', null, el('em', { text: '일기토' }), PK.HEROES[res.heroId].name + ' — ' + PK.ENEMIES[b].name + '에게 승리! (경험치 +' + Math.round(PK.DUEL.xp * 100) + '%)'));
-      for (const h of out.newHeroes) news.appendChild(el('li', null, el('em', { text: '새 영웅' }), PK.HEROES[h].from + '의 「' + PK.HEROES[h].name + '」 합류! 출전 준비 화면에서 고를 수 있습니다.'));
+      for (const w of res.duels || []) news.appendChild(el('li', null, el('em', { text: '일기토' }), PK.HEROES[w.hero].name + ' — ' + PK.ENEMIES[w.boss].name + '에게 승리! (경험치 +' + Math.round(PK.DUEL.xp * 100) + '%)'));
+      for (const h of out.newHeroes) news.appendChild(el('li', null, el('em', { text: '새 영웅' }), PK.HEROES[h].from + '의 「' + PK.HEROES[h].name + '」 합류! 출전 준비 화면에서 명단에 넣을 수 있습니다.'));
       const note = out.first && next ? PK.unlockNote(next.id) : null;
       if (note) news.appendChild(el('li', null, el('em', { text: '다음 스테이지' }), note + ' 사용 가능'));
       const hist = Story.hist(res.sid);
@@ -219,7 +234,7 @@
       else foot.push(U.btn('다시 하기', 'ghost', retry), U.btn('지도', 'ghost', leave(() => toMap())), next ? U.btn('다음 스테이지', 'primary big', leave(() => { toMap(next.id); openBriefing(next.id); })) : null);
     } else {
       body.appendChild(el('div', { class: 'res-head' }, el('h2', { class: 'res-title', text: '패배' }), el('p', { class: 'res-sub', text: '웨이브 ' + res.wave + ' / ' + res.waves + '에서 성문이 무너졌습니다.' })));
-      if (out.xp) body.appendChild(xpBlock(res.heroId, out));
+      if (out.heroes.length) body.appendChild(xpBlock(out));
       const tips = el('ul', { class: 'news' });
       const free = Save.freeStars();
       if (free > 0) tips.appendChild(el('li', null, el('em', { text: '별 ' + free + '개' }), '쓰지 않은 별이 있습니다. 업그레이드를 사면 한결 쉬워집니다.'));
@@ -311,10 +326,11 @@
     const fresh = PK.HERO_ORDER.filter((id) => Save.heroUnlocked(id) && id !== PK.HERO_ORDER[0] && !Save.data.tips['hero_' + id]);
     for (const id of fresh) Save.data.tips['hero_' + id] = 1;
     if (fresh.length) Save.save();
-    let sel = fresh[fresh.length - 1] || Save.data.hero;
+    let sel = fresh[fresh.length - 1] || Save.data.party[0];
+    const place = (id) => Save.data.party.indexOf(id);
     function detail(id) {
       const H = PK.HEROES[id], un = Save.heroUnlocked(id);
-      const card = el('div', { class: 'hero-big' + (un ? '' : ' locked') + (Save.data.hero === id ? ' on' : ''), style: '--c:' + H.color });
+      const card = el('div', { class: 'hero-big' + (un ? '' : ' locked') + (place(id) >= 0 ? ' on' : ''), style: '--c:' + H.color });
       card.appendChild(el('div', { class: 'hb-head' }, R.icon('hero', id, 60), el('div', null, el('b', { text: H.name }), el('small', { text: H.from + ' ' + H.rank + ' · ' + H.role }), el('small', { class: 'hb-line', text: H.line }))));
       card.appendChild(el('p', { text: H.desc }));
       if (!un) { card.appendChild(el('p', { class: 'unlock' }, el('em', { text: '합류' }), H.unlockAfter + '번 스테이지를 끝내면 한편이 됩니다. (Lv' + H.startLevel + '에서 시작)')); return card; }
@@ -328,8 +344,12 @@
         card.appendChild(el('div', { class: 'hb-skill' + (lv >= s.lvl ? '' : ' locked') }, PK.Stage.glyph(s.id, H.color, 26),
           el('div', null, el('b', { text: s.name + (lv >= s.lvl ? '' : '  (Lv' + s.lvl + '에 열림)') }), el('small', { text: s.desc + ' · 재사용 ' + s.cd + '초' }))));
       }
-      const pick = U.btn(Save.data.hero === id ? '출전 중' : '이 영웅으로', Save.data.hero === id ? 'ghost' : 'primary', () => { Save.data.hero = id; Save.save(); draw(); });
-      if (Save.data.hero === id) pick.disabled = true;
+      const mates = PK.BONDS.filter((b) => b.ids.indexOf(id) >= 0);
+      card.appendChild(el('p', { class: 'hb-bond' }, el('em', { text: '인연' }), mates.map((b) => PK.HEROES[b.ids[0] === id ? b.ids[1] : b.ids[0]].name + '(' + b.name + ')').join(', ') + ' — 함께 출전하면 둘 다 능력 +' + Math.round(PK.BOND_POWER * 100) + '%'));
+      const at = place(id), last = Save.data.party.length - 1;
+      const pick = at === 0 ? U.btn('먼저 나서는 중', 'ghost') : at > 0 ? U.btn(at + 1 + '번째 → 먼저 나서기', 'primary', () => { Save.setParty(0, id); draw(); })
+        : U.btn('출전 명단에 넣기 (' + PK.HEROES[Save.data.party[last]].name + ' 대신)', 'primary', () => { Save.setParty(last, id); draw(); });
+      if (at === 0) pick.disabled = true;
       card.appendChild(pick);
       return card;
     }
@@ -343,14 +363,14 @@
         for (const id of PK.HERO_ORDER) {
           const H = PK.HEROES[id], un = Save.heroUnlocked(id);
           if (H.from !== nation) continue;
-          const b = el('button', { class: 'hp-chip' + (sel === id ? ' on' : '') + (un ? '' : ' locked') + (Save.data.hero === id ? ' out' : ''), type: 'button' }, R.icon('hero', id, 36), el('b', { text: H.name }),
+          const b = el('button', { class: 'hp-chip' + (sel === id ? ' on' : '') + (un ? '' : ' locked') + (place(id) >= 0 ? ' out' : ''), type: 'button' }, R.icon('hero', id, 36), el('b', { text: H.name }),
             el('small', { text: un ? 'Lv' + Save.heroLevel(id) : H.unlockAfter + '번 뒤' }), fresh.indexOf(id) >= 0 ? el('em', { text: '새' }) : null);
           b.addEventListener('click', () => { A.play('ui'); sel = id; draw(); });
           grid.appendChild(b);
         }
         list.append(el('h3', { text: nation }), grid);
       }
-      list.appendChild(el('p', { class: 'dim', text: '영웅은 스테이지를 끝낼 때마다 경험치를 얻습니다. 처음 깨는 스테이지에서 가장 많이 얻고, 져도 조금은 얻습니다.' }));
+      list.appendChild(el('p', { class: 'dim', text: '함께 출전한 영웅은 저마다 경험치를 얻고, 남아 있던 영웅도 조금 얻습니다. 처음 깨는 스테이지에서 가장 많이 얻고, 져도 조금은 얻습니다.' }));
       body.append(list, detail(sel));
     }
     draw();
@@ -450,9 +470,10 @@
           li('병영', '병사가 적을 붙잡아 다른 탑이 때릴 시간을 법니다. 집결지를 옮겨 막을 자리를 정하세요. 공중 적과 자객은 막지 못합니다.'),
           li('조기 호출', '다음 웨이브를 미리 부르면 보너스 골드를 받고, 주문 재사용 시간도 그만큼 줄어듭니다.'),
           li('별', '생명을 90% 이상 남기면 별 3개, 40% 이상이면 2개입니다. 별로 업그레이드를 삽니다. 난이도와 상관없이 똑같이 받습니다.'),
-          li('영웅', '「돌격」이면 스스로 적을 찾아 싸우고, 크게 다치면 물러나 추스릅니다. 영웅을 누르고 원하는 곳을 누르면 그 자리를 지킵니다(「수비」). 쓰러져도 15초 뒤 부활합니다. 스테이지를 깨 나가면 세 나라의 무사가 차례로 합류하고, 출전 준비 화면에서 한 명을 고릅니다.'),
+          li('영웅', '「돌격」이면 스스로 적을 찾아 싸우고, 크게 다치면 물러나 추스릅니다. 영웅을 누르고 원하는 곳을 누르면 그 자리를 지킵니다(「수비」). 쓰러져도 15초 뒤 부활합니다. 스테이지를 깨 나가면 세 나라의 무사가 차례로 합류합니다.'),
+          li('교대', '영웅은 셋까지 함께 출전하고, 전장에는 한 명만 섭니다. 아래의 작은 얼굴을 누르면 교대합니다. 밖에서 쉬는 영웅은 천천히 회복하고, 영웅이 쓰러지면 다음 영웅이 곧 들어옵니다. 인연이 있는 영웅끼리 함께 나가면 능력이 오릅니다.'),
           li('일기토', '적장이 나타나면 영웅으로 일대일 겨루기를 청할 수 있습니다. 적장의 자세를 보고 피하기·막기·베기를 고릅니다. 세 합 가운데 두 합을 이기면 적장의 체력이 크게 깎이고, 인연이 있는 상대라면 더 깎입니다. 한 합도 못 이기면 영웅이 쓰러집니다.'),
-          li('단축키', 'Space 웨이브 호출 · 1/2 주문 · Q/W 영웅 기술 · E 돌격/수비 · D 일기토 · H 영웅 선택 · P 일시정지 · F 배속 · Esc 취소/메뉴')));
+          li('단축키', 'Space 웨이브 호출 · 1/2 주문 · Q/W 영웅 기술 · E 돌격/수비 · 3/4 교대 · D 일기토 · H 영웅 선택 · P 일시정지 · F 배속 · Esc 취소/메뉴')));
       }
       body.appendChild(pane);
     }
