@@ -20,6 +20,8 @@
     stance: '이제 영웅이 스스로 적을 찾아 돌격합니다. 「돌격 중」 버튼을 누르거나 영웅에게 자리를 정해 주면 그 자리를 지킵니다.',
     lead: '전장에 선 영웅은 아군에게 저마다 다른 지휘 효과를 줍니다. 누가 무엇을 주는지는 영웅 창에서 볼 수 있습니다. 상황에 맞는 영웅으로 교대해 보세요.',
     captain: '적의 선봉장이 나섰습니다! 「일기토」에서 이기면 그 자리에서 쓰러지고, 남은 적군도 잠시 넋을 잃습니다.',
+    back: '고국으로 돌아간 옛 동료입니다. 놓치면 생명을 3 잃습니다. 「일기토」에서 이기면 그 자리에서 물러나고, 싸움이 끝나면 돌아옵니다.',
+    muster: '출전하지 않은 무사들이 모두 달려왔습니다! 길을 따라 서서 제 무기로 싸웁니다. 쓰러지면 이 싸움에는 돌아오지 않습니다.',
     duel: '적장이 나타났습니다! 「일기토」를 누르면 영웅이 적장에게 일대일로 겨루기를 청합니다. 이기면 적장의 체력이 크게 깎입니다.',
     meteor: '「불벼락」 주문이 열렸습니다. 적이 뭉친 곳에 떨어뜨리세요. 한 번 쓰면 다시 쓰기까지 시간이 걸립니다.',
     pause: '일시정지(❚❚) 중에도 탑을 짓고 강화할 수 있습니다. 급할 때는 멈추고 생각하세요.',
@@ -94,9 +96,11 @@
     halt();
     stage = PK.stageById(sid);
     const caps = PK.stageCaps(sid), d = Save.data;
-    const party = caps.hero ? d.party.map((id) => ({ id, level: Save.heroLevel(id) })) : null;
+    const party = caps.hero ? Save.partyFor(sid).map((id) => ({ id, level: Save.heroLevel(id) })) : null;
+    // 총출동하는 싸움: 출전하지 않은 무사가 마지막 웨이브에 모두 달려온다
+    const allies = party && PK.MUSTER[sid] ? PK.HERO_ORDER.filter((id) => Save.heroUnlocked(id) && !party.some((p) => p.id === id)).map((id) => ({ id, level: Save.heroLevel(id) })) : [];
     cfg = { sid, diff: d.diff, party: party ? party.map((p) => p.id) : [] };
-    game = new PK.Game(stage, { mods: Save.mods(), diff: d.diff, party, seed: 1 + Math.floor(Math.random() * 99999) });
+    game = new PK.Game(stage, { mods: Save.mods(), diff: d.diff, party, allies, seed: 1 + Math.floor(Math.random() * 99999) });
     ui.sel = null; ui.hintSpot = -1; ui.rangePreview = null; ui.arm = null; ui.pointer = null; ui.nextPaths = [];
     paused = false; ended = false; endTimer = 0; sellArm = null;
     speed = d.speed === 2 ? 2 : 1;
@@ -196,7 +200,7 @@
       case 'bossIn': bossIn(e.type, e.captain); break;
       case 'duel':
         if (e.cut) { R.ring(e.x, e.y, 80, e.color, 0.8, 7, true); R.burst(e.x, e.y, '#ffffff', { n: 26, speed: 200, life: 0.8, size: 4 }); R.float(e.x, e.y - e.r - 16, '-' + e.cut, '#ffe14d', 20, 1.4); R.shake(9); A.play('smash'); }
-        banner(e.won ? '일기토 승리!' : '일기토에서 밀렸다…', e.won ? 'win' : 'warn', 2.2, !e.won ? '' : e.captain ? e.name + PK.josa(e.name, '이', '가') + ' 쓰러지자 적군이 넋을 잃었다' : e.name + '의 기세가 꺾였다');
+        banner(e.won ? '일기토 승리!' : '일기토에서 밀렸다…', e.won ? 'win' : 'warn', 2.2, !e.won ? '' : e.back ? e.name + PK.josa(e.name, '이', '가') + ' 무기를 거두고 물러났다' : e.captain ? e.name + PK.josa(e.name, '이', '가') + ' 쓰러지자 적군이 넋을 잃었다' : e.name + '의 기세가 꺾였다');
         break;
       case 'beam':
         R.beam([{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }], e.crit ? '#fff3a0' : '#e9f2ff', 0.16, e.crit ? 4 : 2);
@@ -216,7 +220,8 @@
       case 'kill':
         R.burst(e.x, e.y, e.color, { n: e.boss ? 44 : 8, speed: e.boss ? 230 : 90, life: e.boss ? 1.1 : 0.45, size: e.boss ? 5 : 3 });
         if (e.bounty) R.float(e.x, e.y - e.r - 4, '+' + e.bounty, '#ffd23f', e.boss ? 18 : 11, 0.8);
-        if (e.boss) { R.ring(e.x, e.y, 120, '#ffffff', 0.9, 6); R.ring(e.x, e.y, 70, e.color, 0.7, 8, true); R.shake(12); A.play('bossDeath'); banner(PK.ENEMIES[e.type].name + ' 격파!', 'win', 2.4); }
+        if (e.back) { R.ring(e.x, e.y, 70, '#ffd98a', 0.7, 6); R.shake(5); A.play('spec'); banner(e.name + ' 물러남', 'win', 2.2, '싸움이 끝나면 돌아온다'); }
+        else if (e.boss) { R.ring(e.x, e.y, 120, '#ffffff', 0.9, 6); R.ring(e.x, e.y, 70, e.color, 0.7, 8, true); R.shake(12); A.play('bossDeath'); banner(PK.ENEMIES[e.type].name + ' 격파!', 'win', 2.4); }
         else if (e.captain) { R.ring(e.x, e.y, 70, '#ffd98a', 0.7, 6); R.burst(e.x, e.y, '#ffd98a', { n: 20, speed: 170, life: 0.8, size: 4 }); R.shake(6); A.play('bossDeath'); banner(e.name + ' 격파!', 'win', 2); }
         else A.play('death');
         break;
@@ -242,6 +247,10 @@
         if (e.hero && e.v >= 1) R.float(e.x, e.y - e.r - 6, Math.round(e.v), e.color, 13, 0.6);
         A.play('melee'); break;
       }
+      case 'muster': // 총출동: 달려온 무사마다 이름을 띄운다. 같은 때에 뜨는 「적장 등장」은 아랫줄에 옮겨 적는다
+        for (const a of e.list) { R.ring(a.x, a.y, 30, a.color, 0.6, 4); R.float(a.x, a.y - 30, PK.HEROES[a.id].name, '#fff3c4', 11, 2.4); }
+        A.play('revive'); banner('삼국의 무사가 모두 모였다!', 'win', 3.4, '적장 등장 — ' + PK.stageBosses(stage).map((b) => PK.ENEMIES[b].name).join(' · ')); tip('muster');
+        break;
       case 'leak':
         R.float(PK.clamp(e.x, 50, PK.W - 50), PK.clamp(e.y - 24, 40, PK.H - 30), '생명 -' + e.n, '#ff6b5a', 16, 1.1);
         R.shake(4); A.play('leak'); flash(dom.chipLife, 'hurt');
@@ -258,12 +267,13 @@
     A.play(e.boss ? 'bossWave' : 'wave');
     tutorialOn('wave', e.n);
   }
-  // 적장·선봉장이 들어설 때 한마디 한다
+  // 적장·선봉장·돌아간 장수가 들어설 때 한마디 한다
   function bossIn(type, capt) {
     const line = PK.duelLines(game.hero ? game.hero.heroId : '', type, capt).enter;
-    banner(capt ? capt.name : PK.ENEMIES[type].name, 'boss', 3.4, line ? '“' + line + '”' : '');
+    const back = !!(capt && capt.back);
+    banner(capt ? capt.name + (back ? ' — 오늘은 적' : '') : PK.ENEMIES[type].name, 'boss', 3.4, line ? '“' + line + '”' : '');
     if (capt) A.play('bossWave');
-    if (game.hero) tip(capt ? 'captain' : 'duel');
+    if (game.hero) tip(back ? 'back' : capt ? 'captain' : 'duel');
   }
   function onEnd(won) {
     ended = true; endTimer = won ? 1.8 : 1.3;
@@ -414,7 +424,8 @@
   // 적장이 있는 동안에는 웨이브 미리보기 자리에 일기토 단추를 둔다(전장을 가리지 않게)
   function drawDuel() {
     const h = game.hero, box = dom.duelbox;
-    const foes = !h || game.over ? [] : game.enemies.filter((e) => (e.boss || e.captain) && !e.dead && !e.duelWon && e.d > 24 && !(e.duels && e.duels[h.heroId] != null));
+    const foes = !h || game.over ? [] : game.enemies.filter((e) => (e.boss || e.captain) && !e.dead && !e.duelWon && e.d > 24 && !(e.duels && e.duels[h.heroId] != null))
+      .sort((a, b) => b.d / b.path.total - a.d / a.path.total).slice(0, 2); // 셋이 한꺼번에 있어도 단추는 성문에 가까운 둘만
     const key = foes.map((e) => e.id).join(',') + (foes.length ? (h.dead ? 'x' : 'o') + h.heroId : '');
     if (cache.duel === key) return;
     cache.duel = key;
@@ -497,7 +508,7 @@
     const row = el('div', { class: 'pv-row' });
     for (const s of PK.waveSummary(next)) {
       const t = PK.ENEMIES[s.type];
-      const b = el('button', { class: 'pv-en' + (t.boss || s.captain ? ' boss' : ''), type: 'button', title: (s.captain ? s.captain.name : t.name) + ' — 눌러서 정보 보기' }, R.icon('enemy', s.type, 34), el('span', { text: t.boss ? '적장' : s.captain ? '선봉장' : '×' + s.count }));
+      const b = el('button', { class: 'pv-en' + (t.boss || s.captain ? ' boss' : ''), type: 'button', title: (s.captain ? s.captain.name : t.name) + ' — 눌러서 정보 보기' }, R.icon('enemy', s.type, 34), el('span', { text: s.captain ? (s.captain.back ? '옛 동료' : '선봉장') : t.boss ? '적장' : '×' + s.count }));
       b.addEventListener('click', () => { A.play('ui'); PK.Meta.enemyInfo(s.type); });
       row.appendChild(b);
     }

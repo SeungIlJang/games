@@ -7,7 +7,7 @@
  *   이 파일은 틀이다. tools/build-dist.js 가 배포본을 만들 때 아래 두 값을 채운다.
  *   개발 서버(http://localhost)에서는 등록하지 않는다(src/main.js).
  */
-const BUILD = "f239ed100a";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
+const BUILD = "495c7e57f5";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
 const ASSETS = [
   "./",
   "./index.html",
@@ -18,22 +18,22 @@ const ASSETS = [
   "./src/data-enemies.js?v=c0f5bb1b01",
   "./src/data-towers.js?v=26eb57c7c0",
   "./src/data-meta.js?v=882dbf2262",
-  "./src/data-stages.js?v=f4bdcfbc22",
-  "./src/data-story.js?v=5ed32889e8",
-  "./src/data-tuning.js?v=3e72c15e69",
-  "./src/data-duel.js?v=f094f42926",
-  "./src/waves.js?v=3192886276",
+  "./src/data-stages.js?v=46129fda1b",
+  "./src/data-story.js?v=03f3c42a2d",
+  "./src/data-tuning.js?v=e1b5721e8f",
+  "./src/data-duel.js?v=2553392eba",
+  "./src/waves.js?v=b17cfeafd9",
   "./src/skills.js?v=3490e5c0e3",
-  "./src/engine.js?v=13b25b95c9",
+  "./src/engine.js?v=0f618b9ff2",
   "./src/audio.js?v=30a4bdca91",
-  "./src/save.js?v=2914f9769c",
+  "./src/save.js?v=0b0ff29222",
   "./src/art.js?v=f954061376",
-  "./src/render.js?v=279295563b",
+  "./src/render.js?v=987530d47b",
   "./src/ui-core.js?v=a4fe7285c8",
-  "./src/ui-story.js?v=985571cabd",
-  "./src/ui-stage.js?v=2fdcb1b783",
-  "./src/ui-duel.js?v=1b6c68c4ac",
-  "./src/ui-meta.js?v=67f4131103",
+  "./src/ui-story.js?v=676e706d6a",
+  "./src/ui-stage.js?v=28586fe6d2",
+  "./src/ui-duel.js?v=d03b6d5f9e",
+  "./src/ui-meta.js?v=ff796b3410",
   "./src/main.js?v=1155ac5003",
   "./icon-192.png",
   "./icon-512.png"

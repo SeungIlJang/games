@@ -68,6 +68,7 @@
    * design/ 의 디자인 결과물을 tools/buildart.js 가 src/art.js(PK.ART)로 모은다.
    * 어떤 캐릭터의 그림이 있으면 도형 대신 그 그림을 그리고, 없으면 지금처럼 도형으로 그린다. */
   const DOT = 2; // 그림의 점 하나 = 논리 좌표 2 (굵은 점 — 그림을 심플하게 유지한다)
+  const ALLY_K = 1.15; // 총출동으로 달려온 무사는 병사보다 조금 크고, 출전한 영웅보다는 작다
   const HERO_K = 1.5; // 전장의 영웅은 병사보다 한눈에 띄게 1.5배로 키운다(적장은 2배 — enemySprite)
   const sprites = {};
   function sprite(tbl, id) {
@@ -281,7 +282,7 @@
       const since = e.cd - e.atkT;
       if (since >= 0 && since < 0.2) x += (foe.x >= e.x ? 1 : -1) * Math.sin((since / 0.2) * Math.PI) * (e.boss ? 5 : 3);
     }
-    const es = enemySprite(t), spr = es && es.sp, sk = es ? es.k * (e.captain ? 1.45 : 1) : 1; // 선봉장은 같은 병과의 그림을 더 크게 그린다
+    const es = enemySprite(t), spr = es && es.sp, sk = es ? es.k * (e.captain && !e.back ? 1.45 : 1) : 1; // 선봉장은 같은 병과의 그림을 더 크게 그린다(돌아간 장수는 적장 그림 그대로)
     if (e.captain) captainFlag(c, x - face * r * 0.9, y + r * 0.9, r, face, time, scene ? scene.world : 1);
     if (spr) {
       // 그림일 때는 갑옷·법술 저항을 발밑의 테로 알린다. 적장으로 선 무사는 영웅과 같은 그림이라 붉은 바닥으로 가른다.
@@ -300,7 +301,7 @@
     if (stunned) { c.fillStyle = '#ffe14d'; for (let i = 0; i < 3; i++) { const a = time * 5 + (i * TAU) / 3; starPath(c, x + Math.cos(a) * r * 0.9, y - r - 7 + Math.sin(a) * 2, 3.4, 1.5, 4, 0); c.fill(); } }
     if (e.enraged) { c.strokeStyle = 'rgba(255,70,50,' + (0.5 + Math.sin(time * 10) * 0.3) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r + 7, 0, TAU); c.stroke(); }
     const top = y - (spr ? spr.h * sk - r * 0.95 : r * featExtent(t).top) - 5;
-    if (e.captain) { // 선봉장은 이름과 체력을 늘 보인다
+    if (e.captain) { // 선봉장과 돌아간 장수는 이름과 체력을 늘 보인다
       const by = Math.max(top, 26);
       hpbar(c, x - 20, by, 40, e.hp / e.hpMax, 5);
       c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; c.strokeText(e.name, x, by - 4); c.fillStyle = '#ffd98a'; c.fillText(e.name, x, by - 4);
@@ -524,8 +525,8 @@
     const bob = icon || u.enemy ? 0 : Math.abs(Math.sin(time * 7 + (u.id || 0))) * 1.2;
     const y = u.y - bob;
     const troop = u.troop || (u.owner && u.owner.spec) || 'nangdo';
-    const spr = sprite('unitPx', u.kind === 'hero' ? u.heroId : u.kind === 'reinf' && !u.band ? 'reinf' : troop);
-    const k = u.kind === 'hero' ? HERO_K : 1, foot = y + r * 0.9;
+    const spr = sprite('unitPx', u.kind === 'hero' || u.kind === 'ally' ? u.heroId : u.kind === 'reinf' && !u.band ? 'reinf' : troop);
+    const k = u.kind === 'hero' ? HERO_K : u.kind === 'ally' ? ALLY_K : 1, foot = y + r * 0.9;
     const top = spr ? foot - spr.h * k : y - r; // 머리 위(체력 막대를 놓는 높이)
     if (!icon) shadow(c, u.x, u.y + r * 0.9, spr ? r * k : r);
     if (u.kind === 'hero') {
@@ -544,7 +545,7 @@
       return;
     }
     // 병사는 색이 아니라 차림으로 구분한다: 낭도(투구·칼) / 장창당(쇠 투구·둥근 방패·아주 긴 창) / 결사대(머리띠·쌍칼)
-    if (spr) drawSprite(c, spr, x, y + r * 0.9, face);
+    if (spr) drawSprite(c, spr, x, foot, face, k);
     else {
     const col = u.color, dark = shade(col, -60);
     const sw = u.swingT > 0 ? u.swingT / 0.2 : 0;
@@ -910,14 +911,14 @@
       }
     }
 
-    // 적장 체력 막대(둘이 함께 나오면 두 줄)
-    const bosses = g.enemies.filter((e) => e.boss && !e.dead);
-    for (let i = 0; i < bosses.length && i < 2; i++) {
-      const boss = bosses[i], w = 420, x = (PK.W - w) / 2, y = 14 + i * 32;
+    // 적장 체력 막대(둘이 함께 나오면 두 줄, 셋이 나오는 싸움은 한 줄에 나란히). 고국으로 돌아간 장수는 제 머리 위에 따로 보인다
+    const bosses = g.enemies.filter((e) => e.boss && !e.back && !e.dead), side = PK.stageBosses(g.stage).length > 2, nb = Math.min(bosses.length, side ? 3 : 2);
+    for (let i = 0; i < nb; i++) {
+      const boss = bosses[i], w = side ? 250 : 420, x = side ? (PK.W - nb * w - (nb - 1) * 14) / 2 + i * (w + 14) : (PK.W - w) / 2, y = side ? 14 : 14 + i * 32;
       c.fillStyle = 'rgba(0,0,0,.6)'; rrect(c, x - 4, y - 4, w + 8, 26, 8); c.fill();
       c.fillStyle = '#3a2030'; rrect(c, x, y + 10, w, 8, 4); c.fill();
       c.fillStyle = boss.enraged ? '#ff4a3a' : '#d94a6a'; rrect(c, x, y + 10, Math.max(8, w * (boss.hp / boss.hpMax)), 8, 4); c.fill();
-      c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.fillText(boss.t.name + '  ' + Math.ceil(boss.hp) + ' / ' + boss.hpMax, PK.W / 2, y + 6);
+      c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.fillText(boss.t.name + '  ' + Math.ceil(boss.hp) + ' / ' + boss.hpMax, x + w / 2, y + 6);
     }
   };
 

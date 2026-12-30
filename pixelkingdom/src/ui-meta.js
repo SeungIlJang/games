@@ -92,11 +92,13 @@
     return ids;
   }
   // 출전 명단: 위에는 나서는 순서대로 세 자리, 아래에는 합류한 영웅들. 자리를 고르고 얼굴을 누르면 그 자리에 들어간다
-  function partyEditor() {
+  //   sid = 명단을 짜는 스테이지. 고국으로 돌아간 무사(PK.awayHeroes)는 그 싸움의 명단에 넣을 수 없다
+  function partyEditor(sid) {
     const slots = el('div', { class: 'pt-slots' }), bonds = el('p', { class: 'pt-bond' }), row = el('div', { class: 'hero-pick' }), now = el('p', { class: 'hero-now' });
-    let cur = 0, look = Save.data.party[0];
+    const away = PK.awayHeroes(sid);
+    let cur = 0, look = Save.partyFor(sid)[0];
     const draw = () => {
-      const p = Save.data.party;
+      const p = Save.partyFor(sid);
       slots.innerHTML = ''; bonds.innerHTML = ''; row.innerHTML = ''; now.innerHTML = '';
       const linked = PK.partyBonds(p);
       p.forEach((id, i) => {
@@ -109,9 +111,9 @@
       for (const b of linked) bonds.appendChild(el('span', null, el('em', { text: '인연' }), b.ids.map((id) => PK.HEROES[id].name).join('·') + ' — ' + b.name));
       const can = PK.HERO_ORDER.filter((id) => Save.heroUnlocked(id));
       if (can.length > 1) for (const id of can) {
-        const at = p.indexOf(id);
-        const b = el('button', { class: 'hp-chip' + (at >= 0 ? ' on' : ''), type: 'button' }, R.icon('hero', id, 36), el('b', { text: PK.HEROES[id].name }), el('small', { text: 'Lv' + Save.heroLevel(id) }), at >= 0 ? el('em', { text: at + 1 }) : null);
-        b.addEventListener('click', () => { A.play('ui'); Save.setParty(cur, id); look = id; cur = (cur + 1) % p.length; draw(); });
+        const at = p.indexOf(id), gone = away.indexOf(id) >= 0;
+        const b = el('button', { class: 'hp-chip' + (at >= 0 ? ' on' : '') + (gone ? ' locked' : ''), type: 'button', disabled: gone }, R.icon('hero', id, 36), el('b', { text: PK.HEROES[id].name }), el('small', { text: 'Lv' + Save.heroLevel(id) }), at >= 0 ? el('em', { text: at + 1 }) : gone ? el('em', { text: '고국' }) : null);
+        b.addEventListener('click', () => { A.play('ui'); Save.setParty(cur, id, sid); look = id; cur = (cur + 1) % p.length; draw(); });
         row.appendChild(b);
       }
       const H = PK.HEROES[look];
@@ -128,6 +130,9 @@
       Story.play(chScene, () => { renderMap(sid); openBriefing(sid); });
       return;
     }
+    // 싸움을 앞두고 들려줄 이야기(무사들이 고국으로 돌아가는 밤, 모두 모이는 날)
+    const pre = Story.beforeStage(sid);
+    if (pre) { Story.play(pre, () => { renderMap(sid); openBriefing(sid); }); return; }
     const body = el('div', { class: 'brief' });
     const m = U.modal({ title: sid + '. ' + st.name, cls: 'wide', body });
     const goldB = el('b', { text: st.gold + Save.mods().startGold });
@@ -146,16 +151,23 @@
     if (join.length) right.appendChild(el('p', { class: 'unlock' }, el('em', { text: '합류' }), join.map((id) => '「' + PK.HEROES[id].name + '」').join(' · ') + (PK.ENEMIES[join[0]] ? ' — 물리치면 한편이 됩니다' : ' — 이 싸움을 이기면 합류합니다')));
     // 적장이 없는 싸움에는 선봉장이 나온다
     if (caps.hero && PK.CAPTAINS[sid]) right.appendChild(el('p', { class: 'unlock' }, el('em', { text: '선봉장' }), PK.captainWave(st) + '번째 웨이브에 「' + PK.CAPTAINS[sid].name + '」이 나섭니다. 일기토로 이기면 바로 쓰러집니다.'));
-    // 등장하는 적
+    // 나라의 마지막 싸움에는 그 나라에서 온 무사들이 고국 편에 선다
+    const away = caps.hero ? PK.awayHeroes(sid) : [];
+    if (away.length) right.appendChild(el('p', { class: 'unlock' }, el('em', { text: '고국으로' }), away.map((id) => '「' + PK.HEROES[id].name + '」').join(' · ') + ' — 오늘만은 적으로 나옵니다. 한 명씩 차례로 오고, 놓치면 생명을 3 잃습니다. 일기토로 이기면 그 자리에서 물러나며, 싸움이 끝나면 모두 돌아옵니다.'));
+    const rest = caps.hero && PK.MUSTER[sid] ? PK.HERO_ORDER.filter((id) => Save.heroUnlocked(id)).length - Save.partyFor(sid).length : 0;
+    if (rest > 0) right.appendChild(el('p', { class: 'unlock' }, el('em', { text: '총출동' }), '마지막 웨이브에는 출전하지 않은 무사 ' + rest + '명도 모두 달려와 길을 지킵니다.'));
+    // 등장하는 적(돌아간 무사는 「옛 동료」로 따로 적는다)
     const en = el('div', { class: 'en-row' });
-    for (const id of stageEnemies(st)) {
-      const t = PK.ENEMIES[id], seen = !!Save.data.seen[id];
-      const b = el('button', { class: 'en-chip' + (t.boss ? ' boss' : ''), type: 'button' }, R.icon('enemy', id, 38), el('span', { text: t.name }), seen ? null : el('em', { text: t.boss ? '적장' : '새 적' }));
+    const chip = (id, tag) => {
+      const t = PK.ENEMIES[id];
+      const b = el('button', { class: 'en-chip' + (t.boss ? ' boss' : ''), type: 'button' }, R.icon('enemy', id, 38), el('span', { text: t.name }), tag ? el('em', { text: tag }) : null);
       b.addEventListener('click', () => { A.play('ui'); enemyInfo(id); });
       en.appendChild(b);
-    }
+    };
+    for (const id of stageEnemies(st)) chip(id, Save.data.seen[id] ? '' : PK.ENEMIES[id].boss ? '적장' : '새 적');
+    for (const id of away) chip(id, '옛 동료');
     right.append(el('h3', { text: '등장하는 ' + w.foe + ' (눌러서 약점 보기)' }), en);
-    if (caps.hero) right.append(el('h3', { text: '함께 싸울 영웅 (셋까지)' }), partyEditor());
+    if (caps.hero) right.append(el('h3', { text: '함께 싸울 영웅 (셋까지)' }), partyEditor(sid));
     // 난이도
     const dseg = el('div', { class: 'seg' });
     const drawD = () => {
@@ -211,7 +223,7 @@
       const sw = U.stars(0, 3, 'big');
       const bosses = PK.stageBosses(st);
       // 제목·별·한 줄을 한 덩어리로 묶는다 — 낮은 화면(가로 폰)에서는 한 줄로 눕혀 아래 내용이 보이게 한다
-      const head = el('div', { class: 'res-head' }, el('h2', { class: 'res-title', text: bosses.length ? bosses.map((b) => PK.ENEMIES[b].name).join(' · ') + ' 격파!' : '방어 성공!' }), sw);
+      const head = el('div', { class: 'res-head' }, el('h2', { class: 'res-title', text: bosses.length > 2 ? '적장 ' + bosses.length + '명 격파!' : bosses.length ? bosses.map((b) => PK.ENEMIES[b].name).join(' · ') + ' 격파!' : '방어 성공!' }), sw);
       body.appendChild(head);
       for (let i = 0; i < stars; i++) setTimeout(() => { if (!sw.isConnected) return; sw.children[i].classList.add('on', 'pop'); A.play('star'); }, 450 + i * 380);
       head.appendChild(el('p', { class: 'res-sub', text: stars === 3 ? '완벽한 방어!' : stars === 2 ? '별 3개: 생명을 ' + Math.ceil(res.livesMax * 0.9) + ' 이상 남기기' : '별 2개: 생명을 ' + Math.ceil(res.livesMax * 0.4) + ' 이상 남기기' }));
@@ -222,7 +234,15 @@
       if (out.heroes.length) body.appendChild(xpBlock(out));
       const news = el('ul', { class: 'news' });
       if (out.newStars) news.appendChild(el('li', null, el('em', { text: '별 +' + out.newStars }), '지도의 「업그레이드」에서 쓸 수 있습니다. (남은 별 ' + Save.freeStars() + ')'));
-      for (const w of res.duels || []) news.appendChild(el('li', null, el('em', { text: '일기토' }), PK.HEROES[w.hero].name + ' — ' + w.name + '에게 승리! (경험치 +' + Math.round(w.xp * 100) + '%)'));
+      // 돌아간 장수와 겨뤄 이긴 것은 영웅마다 한 줄로 모은다(평양성에서는 여섯 번까지 이길 수 있다)
+      const turned = {};
+      for (const w of res.duels || []) {
+        if (w.back) (turned[w.hero] = turned[w.hero] || []).push(w);
+        else news.appendChild(el('li', null, el('em', { text: '일기토' }), PK.HEROES[w.hero].name + ' — ' + w.name + '에게 승리! (경험치 +' + Math.round(w.xp * 100) + '%)'));
+      }
+      for (const h in turned) news.appendChild(el('li', null, el('em', { text: '일기토' }), PK.HEROES[h].name + ' — ' + turned[h].map((w) => w.name).join(' · ') + '의 마음을 돌렸습니다. (경험치 +' + Math.round(turned[h].reduce((s, w) => s + w.xp, 0) * 100) + '%)'));
+      const home = PK.stageCaps(res.sid).hero ? PK.awayHeroes(res.sid) : [];
+      if (home.length) news.appendChild(el('li', null, el('em', { text: '돌아옴' }), home.map((id) => PK.HEROES[id].name).join(' · ') + ' — 약속대로 돌아와 다시 한편이 되었습니다.'));
       for (const h of out.newHeroes) news.appendChild(el('li', null, el('em', { text: '새 영웅' }), PK.HEROES[h].from + '의 「' + PK.HEROES[h].name + '」 합류! 출전 준비 화면에서 명단에 넣을 수 있습니다.'));
       const note = out.first && next ? PK.unlockNote(next.id) : null;
       if (note) news.appendChild(el('li', null, el('em', { text: '다음 스테이지' }), note + ' 사용 가능'));
@@ -477,6 +497,8 @@
           li('교대', '영웅은 셋까지 함께 출전하고, 전장에는 한 명만 섭니다. 아래의 작은 얼굴을 누르면 교대합니다. 밖에서 쉬는 영웅은 천천히 회복하고, 영웅이 쓰러지면 다음 영웅이 곧 들어옵니다. 인연이 있는 영웅끼리 함께 나가면 능력이 오릅니다.'),
           li('지휘', '전장에 선 영웅은 아군에게 저마다 다른 지휘 효과를 줍니다. 궁수탑의 피해가 오르기도 하고, 병사가 덜 다치기도 합니다. 교대하면 효과도 바뀌고, 쓰러지면 사라집니다.'),
           li('선봉장', '적장이 없는 싸움에는 가운데쯤에 선봉장이 부대를 이끌고 나옵니다. 놓치면 생명을 3 잃습니다. 일기토에서 이기면 그 자리에서 쓰러지고, 남은 적군도 2초 동안 넋을 잃습니다.'),
+          li('돌아간 장수', '백제와 고구려의 마지막 싸움에서는 그 나라에서 온 무사들이 고국 편에 서서 한 명씩 차례로 나옵니다. 놓치면 생명을 3 잃습니다. 일기토에서 이기면 그 자리에서 물러나고(져도 영웅이 쓰러지지는 않습니다), 싸움이 끝나면 모두 돌아옵니다.'),
+          li('총출동', '마지막 싸움 기벌포의 마지막 웨이브에는 출전하지 않은 무사도 모두 달려와 길을 따라 싸웁니다. 기술은 쓰지 않고, 쓰러지면 그 싸움에는 돌아오지 않습니다.'),
           li('일기토', '적장이 나타나면 영웅으로 일대일 겨루기를 청할 수 있습니다. 적장의 자세를 보고 피하기·막기·베기를 고릅니다. 세 합 가운데 두 합을 이기면 적장의 체력이 크게 깎이고, 인연이 있는 상대라면 더 깎입니다. 한 합도 못 이기면 영웅이 쓰러집니다.'),
           li('단축키', 'Space 웨이브 호출 · 1/2 주문 · Q/W 영웅 기술 · E 돌격/수비 · 3/4 교대 · D 일기토 · H 영웅 선택 · P 일시정지 · F 배속 · Esc 취소/메뉴')));
       }

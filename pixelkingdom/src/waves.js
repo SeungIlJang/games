@@ -38,7 +38,7 @@
     const rnd = PK.rng(stage.id * 7919 + 101);
     const thr = (id) => EN[id].threat; // 마릿수 = 예산 ÷ 위협도 (체력 보정과는 무관)
     const themes = W.themes.split(' ');
-    const nP = stage.paths.length, capW = PK.captainWave(stage);
+    const nP = stage.paths.length, capW = PK.captainWave(stage), backW = PK.backWaves(stage);
     const out = [];
 
     // 가중치 비복원 추출
@@ -73,6 +73,8 @@
         capt = { type: C.type, name: C.name, say: C.say, hp };
         budget = Math.max(budget * 0.3, budget - thr(C.type) * hp);
       }
+      // 고국으로 돌아간 장수가 나오는 웨이브: 장수가 한몫을 차지하는 만큼 병사를 줄인다
+      if (backW[w]) budget *= 1 - PK.BACK.share;
 
       if (th === 'r' && fast.length) {
         const ts = wpick(fast, 2);
@@ -133,13 +135,14 @@
       if (th === 'B') PK.stageBosses(stage).forEach((b, i) => groups.push({ type: b, count: 1, gap: 1, delay: 5 + i * 7, path: 0 }));
 
       if (capt) groups.push({ type: capt.type, count: 1, gap: 1, delay: 4, path: 0, captain: capt });
+      if (backW[w]) groups.push({ type: backW[w].type, count: 1, gap: 1, delay: 5, path: 0, captain: backW[w] });
 
       let dur = 0, bud = 0, bounty = 0;
       for (const g of groups) {
         dur = Math.max(dur, g.delay + (g.count - 1) * g.gap);
         const k = g.captain ? g.captain.hp : 1;
         bud += g.count * thr(g.type) * k;
-        bounty += Math.round(g.count * PK.bountyOf(stage, g.type) * (g.captain ? k * PK.CAPTAIN.bounty : 1));
+        bounty += Math.round(g.count * PK.bountyOf(stage, g.type) * (!g.captain ? 1 : g.captain.back ? PK.BACK.bounty : k * PK.CAPTAIN.bounty));
       }
       out.push({ n: w, theme: th, groups, dur, interval: W.interval || 15, budget: bud, bounty });
     }
@@ -147,7 +150,7 @@
     return out;
   };
 
-  // 웨이브 미리보기: [{type, count, captain}] (선봉장 먼저, 그다음은 많은 순)
+  // 웨이브 미리보기: [{type, count, captain}] (선봉장과 돌아간 장수 먼저, 그다음은 많은 순)
   PK.waveSummary = function (wave) {
     const m = {}, lead = [];
     for (const g of wave.groups) if (g.captain) lead.push({ type: g.type, count: 1, captain: g.captain }); else m[g.type] = (m[g.type] || 0) + g.count;

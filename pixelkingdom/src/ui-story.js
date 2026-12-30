@@ -102,6 +102,11 @@
     for (const id of ST.order) if (ST.scenes[id].onClear === sid && !seen(id)) return id;
     return null;
   }
+  // 이 스테이지의 출전 준비 창을 열 때 먼저 보여 줄, 아직 안 본 장면(장면의 before)
+  function beforeStage(sid) {
+    for (const id of ST.order) if (ST.scenes[id].before === sid && !seen(id)) return id;
+    return null;
+  }
   function play(id, done) {
     const sc = ST.scenes[id];
     if (!sc) { if (done) done(); return; }
@@ -169,7 +174,7 @@
   }
 
   PK.Story = {
-    play, seen, afterClear, open: openBook,
+    play, seen, afterClear, beforeStage, open: openBook,
     hist: (sid) => ST.hist[sid] || null,
     // 열렸는데 아직 안 본 장면이 있는가(지도의 「이야기」 단추에 표시)
     hasNew: () => ST.order.some((id) => open(id) && !seen(id)),

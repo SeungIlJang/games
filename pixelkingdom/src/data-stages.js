@@ -51,7 +51,7 @@
     paths: [[[-30, 90], [830, 90], [830, 250], [130, 250], [130, 410], [830, 410], [830, 550], [990, 550]]],
     spots: 10, gold: 340, hpMul: 1.15, goldMul: 1.0,
     waves: { n: 11, b0: 36, g: 1.17, interval: 14, pool: [['footman', 1, 2], ['scout', 1, 2], ['armored', 1, 3], ['hawk', 2, 2], ['ram', 6, 1]], themes: 'm r m a m t s r a t F' } });
-  add({ world: 1, name: '백강', boss: 'geunchogo', brief: '663년, 백제를 되살리려는 군대와 왜의 지원군이 백강에 모였다. 그 앞에 전성기의 정복 군주 근초고왕이 섰다.',
+  add({ world: 1, name: '백강', boss: 'geunchogo', brief: '663년, 백제를 되살리려는 군대와 왜의 지원군이 백강에 모였다. 그 앞에 전성기의 정복 군주 근초고왕이 섰다. 계백과 의자왕도 오늘만은 백제 편에 선다.',
     paths: [[[-30, 300], [240, 300], [240, 120], [560, 120], [560, 480], [820, 480], [820, 300], [990, 300]]],
     spots: 10, gold: 380, hpMul: 1.2, goldMul: 1.0,
     waves: { n: 12, b0: 40, g: 1.16, interval: 14, pool: [['footman', 1, 2], ['scout', 1, 2], ['armored', 1, 3], ['hawk', 2, 2], ['ram', 4, 1]], themes: 'm r m t a m s r t a m B' } });
@@ -77,7 +77,7 @@
     paths: [[[120, -30], [120, 200], [420, 200], [420, 80], [700, 80], [700, 330], [990, 330]], [[-30, 400], [200, 400], [200, 520], [560, 520], [560, 330], [700, 330], [990, 330]]],
     spots: 11, gold: 480, hpMul: 1.45, goldMul: 1.0,
     waves: { n: 13, b0: 64, g: 1.145, interval: 15, pool: [['raider', 1, 3], ['mohe', 1, 2], ['gaema', 1, 2], ['taoist', 2, 1], ['eagle', 2, 2], ['ram', 6, 1]], themes: 'm r a m t s m a t r m s F' } });
-  add({ world: 2, name: '평양성', boss: 'jumong', brief: '668년, 마지막 성 평양. 고구려의 시조 주몽이 지킨다. 화살 세례로 가까운 탑을 멈추게 하니 탑을 넓게 펼쳐라.',
+  add({ world: 2, name: '평양성', boss: 'jumong', brief: '668년, 마지막 성 평양. 고구려의 시조 주몽이 지킨다. 고구려의 옛 영웅들도 오늘만은 성 편에 선다. 화살 세례로 가까운 탑을 멈추게 하니 탑을 넓게 펼쳐라.',
     paths: [[[-30, 100], [720, 100], [720, 270], [180, 270], [180, 450], [840, 450], [840, 630]]],
     spots: 11, gold: 520, hpMul: 1.5, goldMul: 1.0,
     waves: { n: 14, b0: 68, g: 1.14, interval: 15, pool: [['raider', 1, 3], ['mohe', 1, 2], ['gaema', 1, 2], ['taoist', 2, 1], ['eagle', 2, 2], ['ram', 5, 1]], themes: 'm s m a t m r s a t m t s B' } });
@@ -129,7 +129,7 @@
     paths: [[[-30, 540], [880, 540], [880, 80], [120, 80], [120, 400], [700, 400], [700, 220], [300, 220]]],
     spots: 12, gold: 800, hpMul: 2.65, goldMul: 1.0,
     waves: { n: 16, b0: 170, g: 1.125, interval: 17, pool: [['firepot', 1, 3], ['cataphract', 1, 2], ['bannerman', 1, 1], ['firekite', 1, 2], ['assassin', 1, 2], ['testudo', 1, 2], ['siegetower', 5, 1], ['taoist', 3, 1]], themes: 'm s m r t a m s t r a m t s a F' } });
-  add({ world: 4, name: '기벌포', boss: 'xuerengui', brief: '흰 옷의 명장 설인귀가 눈앞에 있다. 이 땅의 운명을 건 마지막 방어전.',
+  add({ world: 4, name: '기벌포', boss: ['liurengui', 'lijinxing', 'xuerengui'], brief: '설인귀가 유인궤와 이근행을 데리고 돌아왔다. 마지막 웨이브에는 삼국의 무사가 모두 달려온다. 이 땅의 운명을 건 마지막 방어전.',
     paths: [[[-30, 110], [330, 110], [330, 300], [130, 300], [130, 500], [560, 500], [560, 300], [780, 300], [780, 110], [990, 110]], [[400, 630], [400, 500], [560, 500], [560, 300], [780, 300], [780, 110], [990, 110]]],
     spots: 12, gold: 850, hpMul: 2.8, goldMul: 1.0,
     waves: { n: 18, b0: 180, g: 1.12, interval: 17, pool: [['firepot', 1, 3], ['cataphract', 1, 2], ['bannerman', 1, 1], ['firekite', 1, 2], ['assassin', 1, 2], ['charm', 1, 2], ['pavise', 1, 1], ['siegetower', 4, 1], ['taoist', 3, 1]], themes: 'm r m s t a m r t s a m t r a t m B' } });

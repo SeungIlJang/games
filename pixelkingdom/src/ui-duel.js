@@ -114,8 +114,8 @@
       st.enter = end;
       fill(el('p', { class: 'dl-tell ' + (won ? 'ok' : 'no'), text: won ? '일기토에서 이겼다!' : '일기토에서 졌다…' }),
         el('div', { class: 'facts dl-out' },
-          capt && won ? el('span', null, el('b', { text: '선봉장이 쓰러진다' })) : cut ? el('span', null, capt ? '선봉장의 체력 ' : '적장의 체력 ', el('b', { text: '-' + cut + '%' })) : null,
-          won ? el('span', null, el('b', { text: capt ? '적군이 넋을 잃는다' : '적장이 비틀거린다' })) : el('span', null, H.name + ' ', el('b', { text: d.wins ? '체력 -' + Math.round(D.hurt * 100) + '%' : '쓰러짐' }))),
+          capt && won ? el('span', null, el('b', { text: d.boss.back ? name + PK.josa(name, '이', '가') + ' 무기를 거둔다' : '선봉장이 쓰러진다' })) : cut ? el('span', null, d.boss.back ? name + '의 체력 ' : capt ? '선봉장의 체력 ' : '적장의 체력 ', el('b', { text: '-' + cut + '%' })) : null,
+          won ? el('span', null, el('b', { text: capt ? '적군이 넋을 잃는다' : '적장이 비틀거린다' })) : el('span', null, H.name + ' ', el('b', { text: d.wins || d.boss.back ? '체력 -' + Math.round(D.hurt * 100) + '%' : '쓰러짐' }))),
         el('div', { class: 'dl-btns' }, U.btn('전장으로', 'primary big', end)));
     }
     A.play('bossWave');

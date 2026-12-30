@@ -13,6 +13,7 @@
       heroXp: {},            // 영웅별 누적 경험치 (syncHeroes 가 채운다)
       hero: PK.HERO_ORDER[0],        // 맨 먼저 나서는 영웅 (= party[0])
       party: [PK.HERO_ORDER[0]],     // 함께 출전하는 영웅들(셋까지). 앞에 있는 영웅부터 나선다
+      partyAt: {},           // 무사들이 고국으로 돌아가는 싸움에서만 쓰는 명단 { [스테이지]: [영웅…] }
       diff: 'normal',
       seen: {},              // 만난 적
       tips: {},              // 본 안내
@@ -34,6 +35,14 @@
       delete d.heroXp[o];
     }
     if (OLD_HERO[d.hero]) d.hero = OLD_HERO[d.hero];
+  }
+
+  // 출전 명단 다듬기: can 에 없는 영웅과 겹친 영웅은 빼고, 빈자리는 레벨이 높은(같으면 나중에 합류한) 영웅으로 채운다
+  function fillParty(list, can) {
+    const p = (Array.isArray(list) ? list : []).filter((id, i, a) => can.indexOf(id) >= 0 && a.indexOf(id) === i).slice(0, PK.PARTY_MAX);
+    const rest = can.filter((id) => p.indexOf(id) < 0).sort((a, b) => S.heroLevel(b) - S.heroLevel(a) || can.indexOf(b) - can.indexOf(a));
+    while (p.length < PK.PARTY_MAX && rest.length) p.push(rest.shift());
+    return p;
   }
 
   const S = (PK.Save = {
@@ -71,20 +80,23 @@
         const base = PK.HERO_XP[PK.HEROES[id].startLevel - 1];
         if (S.data.heroXp[id] == null || S.data.heroXp[id] < base) S.data.heroXp[id] = base;
       }
-      // 출전 명단: 없는 영웅은 빼고, 빈자리는 레벨이 높은(같으면 나중에 합류한) 영웅으로 채운다
-      const can = PK.HERO_ORDER.filter((id) => S.heroUnlocked(id));
-      const p = (Array.isArray(S.data.party) ? S.data.party : []).filter((id, i, a) => can.indexOf(id) >= 0 && a.indexOf(id) === i).slice(0, PK.PARTY_MAX);
-      const rest = can.filter((id) => p.indexOf(id) < 0).sort((a, b) => S.heroLevel(b) - S.heroLevel(a) || can.indexOf(b) - can.indexOf(a));
-      while (p.length < PK.PARTY_MAX && rest.length) p.push(rest.shift());
+      const p = fillParty(S.data.party, PK.HERO_ORDER.filter((id) => S.heroUnlocked(id)));
       S.data.party = p; S.data.hero = p[0];
     },
-    // 명단의 i번째 자리에 영웅을 넣는다. 이미 다른 자리에 있으면 두 자리를 맞바꾼다
-    setParty(i, id) {
-      const p = S.data.party;
-      if (!S.heroUnlocked(id) || i < 0 || i >= p.length) return;
+    // 그 스테이지에 나설 명단. 무사들이 고국으로 돌아가는 싸움(PK.awayHeroes)에서는 떠난 무사를 뺀 명단을 따로 쓰고, 평소 명단은 그대로 둔다
+    partyFor(sid) {
+      const away = PK.awayHeroes(sid);
+      if (!away.length) return S.data.party;
+      return fillParty(S.data.partyAt[sid] || S.data.party, PK.HERO_ORDER.filter((id) => S.heroUnlocked(id) && away.indexOf(id) < 0));
+    },
+    // 명단의 i번째 자리에 영웅을 넣는다. 이미 다른 자리에 있으면 두 자리를 맞바꾼다. sid = 명단을 고치는 스테이지(떠난 무사는 넣을 수 없다)
+    setParty(i, id, sid) {
+      const own = !PK.awayHeroes(sid).length, p = own ? S.data.party : S.partyFor(sid);
+      if (!S.heroUnlocked(id) || PK.awayHeroes(sid).indexOf(id) >= 0 || i < 0 || i >= p.length) return;
       const j = p.indexOf(id);
       if (j >= 0) p[j] = p[i];
-      p[i] = id; S.data.hero = p[0];
+      p[i] = id;
+      if (own) S.data.hero = p[0]; else S.data.partyAt[sid] = p;
       S.save();
     },
 
@@ -93,7 +105,7 @@
     record(sid, won, lives, time, party, kills, diff, duels) {
       const d = S.data, out = { first: false, newStars: 0, heroes: [], restXp: 0, restN: 0, newHeroes: [] };
       d.stats.kills += kills || 0;
-      for (const w of duels || []) d.duels[w.boss] = (d.duels[w.boss] || 0) + 1; // 선봉장은 모두 'captain' 으로 센다
+      for (const w of duels || []) d.duels[w.boss] = (d.duels[w.boss] || 0) + 1; // 선봉장은 모두 'captain' 으로, 돌아간 장수는 그 적장으로 센다
       if (won) d.stats.wins++; else d.stats.losses++;
       const before = PK.HERO_ORDER.filter((h) => S.heroUnlocked(h));
       if (won) {

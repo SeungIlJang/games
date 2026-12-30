@@ -14,7 +14,8 @@
       const t = PK.ENEMIES[typeId];
       this.id = g.nextId++;
       this.type = typeId; this.t = t; this.path = path; this.d = d0 || 0;
-      this.hm = (g.stage.hpMul || 1) * (g.stage.hpTune || 1) * g.diff.hp * (t.boss ? g.stage.bossMul || 1 : 1);
+      const back = !!(capt && capt.back); // 고국으로 돌아간 장수: 적장의 모습이지만 그 스테이지의 적장 보정은 받지 않는다
+      this.hm = (g.stage.hpMul || 1) * (g.stage.hpTune || 1) * g.diff.hp * (t.boss && !back ? g.stage.bossMul || 1 : 1);
       if (capt) this.hm *= capt.hp;
       this.hpMax = Math.max(1, Math.round(t.hp * this.hm)); this.hp = this.hpMax;
       this.armor = t.armor || 0; this.mr = t.mr || 0; this.speed = t.speed; this.r = t.r || 10;
@@ -23,8 +24,11 @@
       this.dmgMin = t.dmg ? t.dmg[0] : 0; this.dmgMax = t.dmg ? t.dmg[1] : 0; this.cd = t.cd || 1; this.atkT = 0.3;
       this.bounty = PK.bountyOf(g.stage, typeId);
       this.lifeCost = t.lives || 1;
-      this.captain = capt || null; this.name = capt ? capt.name : t.name;
-      if (capt) { // 선봉장: 같은 병과의 병사보다 크고 튼튼하다(data-duel.js 의 CAPTAIN)
+      this.captain = capt || null; this.back = back; this.name = capt ? capt.name : t.name;
+      if (back) { // 돌아간 장수: 놓쳐도 싸움이 끝나지 않고, 일기토에서 지면 물러난다(data-duel.js 의 BACK)
+        const B = PK.BACK;
+        this.speed *= B.speed; this.bounty = Math.round(this.bounty * B.bounty); this.lifeCost = B.lives;
+      } else if (capt) { // 선봉장: 같은 병과의 병사보다 크고 튼튼하다(data-duel.js 의 CAPTAIN)
         const C = PK.CAPTAIN;
         this.r *= C.r; this.dmgMul *= C.dmg; this.speed = Math.min(C.speed, this.speed * 0.9); this.bounty = Math.round(this.bounty * capt.hp * C.bounty); this.lifeCost = C.lives;
       }
@@ -189,6 +193,7 @@
       for (const id of PK.SPELL_ORDER) this.spells[id] = { id, enabled: !!this.caps.spells[id], cd: PK.SPELLS[id].cd * this.mods.spellCd, cdT: 0 };
       // 출전한 영웅들(셋까지). 전장에는 hero 한 명만 서고, 나머지는 밖에서 쉬다가 교대한다
       this.hero = null; this.party = []; this.swapT = 0; this.enterT = 0; this.bountyT = 0; this.bountyMul = 1;
+      this.allies = opts.allies || []; // 출전하지 않은 무사들 [{id, level}] — 총출동하는 싸움에서만 쓴다
       const team = opts.party || (opts.hero ? [opts.hero] : []);
       if (this.caps.hero && team.length) {
         const ids = team.map((p) => p.id);
@@ -301,19 +306,35 @@
     release(u) {
       if (u.enemy) { if (u.enemy.blockedBy === u) u.enemy.blockedBy = null; u.enemy = null; }
     }
-    makeHero(id, level, bond) {
+    // 영웅의 몸(체력·무기). kind 'hero' = 출전한 영웅, 'ally' = 총출동으로 달려온 무사
+    heroUnit(kind, id, level, bond, st) {
       const H = PK.HEROES[id], b = H.base, m = PK.heroStatMul(level) * this.mods.hero.power * (bond || 1);
-      const p0 = this.paths[0];
-      const st = p0.pos(Math.min(p0.total * 0.32, 520));
-      const u = this.newUnit({ kind: 'hero', x: st.x, y: st.y, rx: st.x, ry: st.y, r: 12, hp: Math.round(b.hp * m), armor: b.armor,
+      const u = this.newUnit({ kind, x: st.x, y: st.y, rx: st.x, ry: st.y, r: 12, hp: Math.round(b.hp * m), armor: b.armor,
         dmg: [b.dmg[0] * m, b.dmg[1] * m], cd: b.cd, speed: b.speed, aggro: b.aggro, regen: 0, color: H.color,
         ranged: b.ranged ? { range: b.ranged.range, dmgMin: b.ranged.dmg[0] * m, dmgMax: b.ranged.dmg[1] * m, cd: b.ranged.cd, dmgType: b.ranged.type,
           splash: b.ranged.splash || 0, ps: b.ranged.ps, air: true, proj: b.ranged.type === 'magic' ? 'bolt' : 'arrow', fx: null, pierce: 0, crit: null } : null });
-      u.heroId = id; u.level = level; u.respT = 0; u.bond = bond || 1; u.lead = H.lead || null;
+      u.heroId = id; u.level = level;
+      return u;
+    }
+    makeHero(id, level, bond) {
+      const H = PK.HEROES[id], p0 = this.paths[0], st = p0.pos(Math.min(p0.total * 0.32, 520));
+      const u = this.heroUnit('hero', id, level, bond, st);
+      u.respT = 0; u.bond = bond || 1; u.lead = H.lead || null;
       // 태세: 돌격(charge)이면 적을 찾아다니고, 수비(hold)면 정한 자리를 지킨다. home = 할 일이 없을 때 돌아갈 자리
       u.home = { x: st.x, y: st.y }; u.stance = 'charge'; u.tired = false;
       u.skills = H.skills.map((sk) => ({ def: sk, cdT: 0, unlocked: level >= sk.lvl }));
       return u;
+    }
+    /* 총출동: 마지막 웨이브가 시작되면 출전하지 않은 무사들이 길을 따라 늘어선다(data-duel.js 의 MUSTER).
+     *   영웅과 같은 몸에 제 무기로만 싸운다. 기술과 지휘가 없고, 병사처럼 전장에 선 영웅의 지휘를 받으며, 쓰러지면 그 싸움에서는 돌아오지 않는다. */
+    muster() {
+      const M = PK.MUSTER[this.sid], n = this.allies.length, list = [];
+      this.allies.forEach((a, i) => {
+        const p = this.paths[i % this.paths.length]; // 길을 번갈아 가며, 서로 다른 깊이에 선다(길이 겹치는 곳에서도 포개지지 않게)
+        const u = this.heroUnit('ally', a.id, a.level, 1, p.pos(p.total * (M.from + (M.to - M.from) * (n > 1 ? i / (n - 1) : 0.5))));
+        this.units.push(u); list.push({ id: a.id, x: u.x, y: u.y, color: u.color });
+      });
+      this.ev('muster', { list });
     }
     /* 교대: 전장의 영웅이 물러나고 밖에 있던 영웅이 그 자리로 들어온다. 저마다 체력과 기술 시간을 따로 갖고, 밖에서는 천천히 회복한다 */
     canSwap(i) { const u = this.party[i]; return !!(u && u !== this.hero && !u.dead && !this.over && !this.duel && (this.swapT <= 0 || this.hero.dead)); }
@@ -432,7 +453,8 @@
       const h = this.hero;
       return !!(h && !h.dead && !this.over && !this.duel && e && (e.boss || e.captain) && !e.dead && !e.leaked && !e.duelWon && !(e.duels && e.duels[h.heroId] != null) && this.enemies.indexOf(e) >= 0);
     }
-    duelTargets() { return this.enemies.filter((e) => this.canDuel(e)); }
+    // 겨룰 수 있는 상대들. 성문에 가까운 순서다
+    duelTargets() { return this.enemies.filter((e) => this.canDuel(e)).sort((a, b) => b.d / b.path.total - a.d / a.path.total); }
     duelStart(e) {
       if (!this.canDuel(e)) return null;
       const h = this.hero, D = PK.DUEL, lines = PK.duelLines(h.heroId, e.type, e.captain);
@@ -460,7 +482,7 @@
       if (ok) d.wins++;
       return r;
     }
-    // 지금까지 이긴 합으로 적장이 잃을 체력(최대 체력의 몫). 선봉장은 지면 바로 쓰러진다
+    // 지금까지 이긴 합으로 적장이 잃을 체력(최대 체력의 몫). 선봉장은 지면 바로 쓰러지고, 돌아간 장수는 지면 바로 물러난다
     duelCut() {
       const d = this.duel, D = PK.DUEL;
       return (d.boss.captain ? D.captain.dmg : D.dmg)[d.wins] + (d.wins >= D.winAt && d.rival ? D.rivalDmg : 0);
@@ -473,14 +495,14 @@
       this.duel = null;
       (e.duels = e.duels || {})[h.heroId] = d.wins;
       const out = { won, wins: d.wins, cut, rival: d.rival, killed: false, fell: false, boss: e.type, heroId: h.heroId };
-      if (won) { e.duelWon = true; e.stunT = Math.max(e.stunT, D.stun); this.stats.duels = (this.stats.duels || 0) + 1; (this.duelsWon = this.duelsWon || []).push({ boss: e.captain ? 'captain' : e.type, hero: h.heroId, name: e.name, xp: e.captain ? D.captain.xp : D.xp }); }
-      const tell = () => this.ev('duel', { won, wins: d.wins, cut, x: e.x, y: e.y, r: e.r, hx: h.x, hy: h.y, color: h.color, name: e.name, captain: !!e.captain });
+      if (won) { e.duelWon = true; e.stunT = Math.max(e.stunT, D.stun); this.stats.duels = (this.stats.duels || 0) + 1; (this.duelsWon = this.duelsWon || []).push({ boss: e.captain && !e.back ? 'captain' : e.type, back: e.back, hero: h.heroId, name: e.name, xp: e.back ? PK.BACK.xp : e.captain ? D.captain.xp : D.xp }); }
+      const tell = () => this.ev('duel', { won, wins: d.wins, cut, x: e.x, y: e.y, r: e.r, hx: h.x, hy: h.y, color: h.color, name: e.name, captain: !!e.captain, back: e.back });
       if (!e.captain) tell(); // 적장은 쓰러졌다는 알림이, 선봉장은 일기토에서 이겼다는 알림이 마지막에 남는다
       // 대장을 잃은 적군은 잠시 넋을 잃는다
       if (won && e.captain) for (const o of this.enemies) if (o !== e && !o.dead && !o.boss) o.stunT = Math.max(o.stunT, D.captain.stun);
       if (cut) { e.hp -= cut; if (e.hp <= 0) { this.kill(e, h); out.killed = true; } }
       if (e.captain) tell();
-      if (d.wins === 0) { h.armorBuff = 0; this.damageUnit(h, h.hpMax * 99, e); out.fell = true; }
+      if (d.wins === 0 && !e.back) { h.armorBuff = 0; this.damageUnit(h, h.hpMax * 99, e); out.fell = true; } // 옛 동료는 영웅의 목숨까지 거두지는 않는다
       else if (!won) h.hp = Math.max(1, h.hp - h.hpMax * D.hurt);
       return out;
     }
@@ -517,6 +539,7 @@
       this.spawnQueue.sort((a, b) => a.at - b.at);
       this.phase = 'spawning';
       this.ev('wave', { n: this.waveIndex + 1, total: this.waves.length, boss: w.theme === 'B', last: this.waveIndex === this.waves.length - 1 });
+      if (this.waveIndex === this.waves.length - 1 && PK.MUSTER[this.sid] && this.allies.length) this.muster();
     }
     earlyBonus() { return this.phase === 'interval' ? Math.ceil(this.nextWaveT * 1.5) : 0; }
     callWave() {
@@ -664,7 +687,7 @@
       e.dead = true; e.hp = 0;
       const pay = Math.round(e.bounty * (this.bountyT > 0 ? this.bountyMul : 1) * this.lead('gold') + (this.lead('gold') > 1 ? this.rnd() - 0.5 : 0)); // 작은 현상금도 몫만큼 오르게 끝수는 운에 맡긴다
       this.gold += pay; this.stats.earned += pay; this.stats.kills++;
-      this.ev('kill', { x: e.x, y: e.y, type: e.type, bounty: pay, boss: e.boss, captain: !!e.captain, name: e.name, color: e.t.color, r: e.r });
+      this.ev('kill', { x: e.x, y: e.y, type: e.type, bounty: pay, boss: e.boss, captain: !!e.captain, back: e.back, name: e.name, color: e.t.color, r: e.r });
       // 불붙은 채 쓰러지면 가까운 적에게 불이 옮겨붙는다
       if (e.dotSpread && e.dotT > 0) {
         for (const o of this.enemies) if (o !== e && !o.dead && !o.leaked && dist(e.x, e.y, o.x, o.y) <= e.dotSpread + o.r) this.applyFx(o, { poison: { dps: e.dotDps, dur: 4, spread: e.dotSpread } }, e.dotSrc);
