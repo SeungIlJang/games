@@ -7,7 +7,7 @@
 <title>모두의 픽셀왕국1-통일신라</title>
 <link rel="manifest" href="manifest.webmanifest?v=cd377de4a2">
 <link rel="icon" type="image/png" href="icon-192.png?v=19297ef015">
-<link rel="stylesheet" href="styles.css?v=11f8c4198f">
+<link rel="stylesheet" href="styles.css?v=59be5c04be">
 </head>
 <body>
 <!-- 시작 화면: 파일을 받는 동안 보인다. 지난번과 다른 판을 받는 중이면 「업데이트 중입니다」로 바뀐다(main.js 가 걷는다) -->
@@ -21,7 +21,7 @@
 /* 이 판의 이름표 PK.RELEASE = { ver 버전, at 만든 때, tag 내용 꼬리표, label 화면에 적는 글, updated 지난번에 연 판과 다른가 }.
    배포본을 만들 때 tools/build-dist.js 가 아래 따옴표 자리를 채운다. 개발본에서는 채우지 않아 "개발판"으로 나온다. */
 (function () {
-  var PK = (window.PK = window.PK || {}), R = {"ver":"1.0.16","at":"2026.12.30 11:24","tag":"c0232a06be"}, last = null, had = false;
+  var PK = (window.PK = window.PK || {}), R = {"ver":"1.0.17","at":"2026.12.30 12:51","tag":"7633446989"}, last = null, had = false;
   if (typeof R === 'string') R = { ver: '', at: '', tag: '' };
   try { last = localStorage.getItem('pixel-kingdom-build'); had = !!localStorage.getItem('pixel-kingdom-save-v1'); } catch (e) { /* 저장 불가 환경 */ }
   R.label = R.tag ? '버전 ' + R.ver + ' · ' + R.at : '개발판';
@@ -121,8 +121,8 @@
 <script src="src/ui-core.js?v=a4fe7285c8"></script>
 <script src="src/ui-story.js?v=676e706d6a"></script>
 <script src="src/ui-stage.js?v=28586fe6d2"></script>
-<script src="src/ui-duel.js?v=d03b6d5f9e"></script>
-<script src="src/ui-meta.js?v=53fb177a71"></script>
+<script src="src/ui-duel.js?v=416819f1e9"></script>
+<script src="src/ui-meta.js?v=30b1c5b8b2"></script>
 <script src="src/main.js?v=ccca7cc1b4"></script>
 </body>
 </html>
