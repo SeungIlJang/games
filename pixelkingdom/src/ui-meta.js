@@ -12,6 +12,7 @@
     '공중 적은 투석기와 병사가 건드리지 못합니다. 궁수탑과 법사탑을 길 가까이에 두세요.',
     '급할 때는 일시정지(❚❚)를 누르고 천천히 짓고 강화하세요.',
     '다음 웨이브 미리보기의 적 그림을 누르면 약점을 볼 수 있습니다.',
+    '적장이 버겁다면 「일기토」를 청해 보세요. 이기면 적장의 체력이 크게 깎입니다.',
   ];
 
   /* ── 타이틀 ── */
@@ -182,7 +183,7 @@
     return box;
   }
   function showResult(res) {
-    const out = Save.record(res.sid, res.won, res.lives, res.time, res.heroId, res.kills, res.diff);
+    const out = Save.record(res.sid, res.won, res.lives, res.time, res.heroId, res.kills, res.diff, res.duels);
     const st = PK.stageById(res.sid), next = PK.stageById(res.sid + 1);
     const body = el('div', { class: 'result ' + (res.won ? 'win' : 'lose') });
     const foot = [];
@@ -204,6 +205,7 @@
       if (out.xp) body.appendChild(xpBlock(res.heroId, out));
       const news = el('ul', { class: 'news' });
       if (out.newStars) news.appendChild(el('li', null, el('em', { text: '별 +' + out.newStars }), '지도의 「업그레이드」에서 쓸 수 있습니다. (남은 별 ' + Save.freeStars() + ')'));
+      for (const b of res.duels || []) news.appendChild(el('li', null, el('em', { text: '일기토' }), PK.HEROES[res.heroId].name + ' — ' + PK.ENEMIES[b].name + '에게 승리! (경험치 +' + Math.round(PK.DUEL.xp * 100) + '%)'));
       for (const h of out.newHeroes) news.appendChild(el('li', null, el('em', { text: '새 영웅' }), PK.HEROES[h].from + '의 「' + PK.HEROES[h].name + '」 합류! 출전 준비 화면에서 고를 수 있습니다.'));
       const note = out.first && next ? PK.unlockNote(next.id) : null;
       if (note) news.appendChild(el('li', null, el('em', { text: '다음 스테이지' }), note + ' 사용 가능'));
@@ -377,6 +379,7 @@
         el('span', null, '놓치면 생명 ', el('b', { text: t.boss ? '전부' : '-' + (t.lives || 1) }))),
       traits.length ? el('p', { class: 'traits' }, traits.map((x) => el('em', { text: x }))) : null,
       el('p', { class: 'unlock' }, el('em', { text: '대처' }), t.tip),
+      t.boss ? el('p', { class: 'unlock' }, el('em', { text: '일기토' }), Save.data.duels[id] ? '일대일 겨루기에서 ' + Save.data.duels[id] + '번 이겼습니다.' : '영웅으로 일대일 겨루기를 청할 수 있습니다. 이기면 체력이 크게 깎입니다.') : null,
       t.fig ? el('p', { class: 'unlock' }, el('em', { text: '합류' }), '이 적장을 물리치고 ' + PK.HEROES[t.fig].unlockAfter + '번 스테이지를 끝내면 바로 아군 영웅이 됩니다.') : null,
       el('p', { class: 'dim', text: '굵은 은색 테 = 갑옷(화살·돌에 강함) · 하늘색 점선 테 = 법술 저항. 적장은 발밑에 두릅니다.' })) });
   }
@@ -447,8 +450,9 @@
           li('병영', '병사가 적을 붙잡아 다른 탑이 때릴 시간을 법니다. 집결지를 옮겨 막을 자리를 정하세요. 공중 적과 자객은 막지 못합니다.'),
           li('조기 호출', '다음 웨이브를 미리 부르면 보너스 골드를 받고, 주문 재사용 시간도 그만큼 줄어듭니다.'),
           li('별', '생명을 90% 이상 남기면 별 3개, 40% 이상이면 2개입니다. 별로 업그레이드를 삽니다. 난이도와 상관없이 똑같이 받습니다.'),
-          li('영웅', '영웅을 누르고 원하는 곳을 누르면 이동합니다. 쓰러져도 15초 뒤 부활합니다. 스테이지를 깨 나가면 세 나라의 무사가 차례로 합류하고, 출전 준비 화면에서 한 명을 고릅니다.'),
-          li('단축키', 'Space 웨이브 호출 · 1/2 주문 · Q/W 영웅 기술 · H 영웅 선택 · P 일시정지 · F 배속 · Esc 취소/메뉴')));
+          li('영웅', '「돌격」이면 스스로 적을 찾아 싸우고, 크게 다치면 물러나 추스릅니다. 영웅을 누르고 원하는 곳을 누르면 그 자리를 지킵니다(「수비」). 쓰러져도 15초 뒤 부활합니다. 스테이지를 깨 나가면 세 나라의 무사가 차례로 합류하고, 출전 준비 화면에서 한 명을 고릅니다.'),
+          li('일기토', '적장이 나타나면 영웅으로 일대일 겨루기를 청할 수 있습니다. 적장의 자세를 보고 피하기·막기·베기를 고릅니다. 세 합 가운데 두 합을 이기면 적장의 체력이 크게 깎이고, 인연이 있는 상대라면 더 깎입니다. 한 합도 못 이기면 영웅이 쓰러집니다.'),
+          li('단축키', 'Space 웨이브 호출 · 1/2 주문 · Q/W 영웅 기술 · E 돌격/수비 · D 일기토 · H 영웅 선택 · P 일시정지 · F 배속 · Esc 취소/메뉴')));
       }
       body.appendChild(pane);
     }

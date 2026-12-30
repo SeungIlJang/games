@@ -287,6 +287,8 @@
         ranged: b.ranged ? { range: b.ranged.range, dmgMin: b.ranged.dmg[0] * m, dmgMax: b.ranged.dmg[1] * m, cd: b.ranged.cd, dmgType: b.ranged.type,
           splash: b.ranged.splash || 0, ps: b.ranged.ps, air: true, proj: b.ranged.type === 'magic' ? 'bolt' : 'arrow', fx: null, pierce: 0, crit: null } : null });
       u.heroId = id; u.level = level; u.respT = 0;
+      // 태세: 돌격(charge)이면 적을 찾아다니고, 수비(hold)면 정한 자리를 지킨다. home = 할 일이 없을 때 돌아갈 자리
+      u.home = { x: st.x, y: st.y }; u.stance = 'charge'; u.tired = false;
       u.skills = H.skills.map((sk) => ({ def: sk, cdT: 0, unlocked: level >= sk.lvl }));
       this.hero = u;
       return u;
@@ -295,9 +297,60 @@
       const h = this.hero;
       if (!h || h.dead || this.over) return false;
       h.rally = { x: clamp(x, 12, PK.W - 12), y: clamp(y, 12, PK.H - 12) };
+      h.home = { x: h.rally.x, y: h.rally.y }; h.stance = 'hold'; // 자리를 정해 주면 그 자리를 지킨다
       this.release(h);
       this.ev('rally', { x: h.rally.x, y: h.rally.y, hero: true });
       return true;
+    }
+    // 돌격 ↔ 수비. 수비로 바꾸면 지금 서 있는 자리를 지킨다
+    heroStance(v) {
+      const h = this.hero;
+      if (!h || h.dead || this.over || (v !== 'charge' && v !== 'hold') || h.stance === v) return false;
+      h.stance = v;
+      this.release(h);
+      if (v === 'hold') { h.home = { x: clamp(h.x, 12, PK.W - 12), y: clamp(h.y, 12, PK.H - 12) }; h.rally = { x: h.home.x, y: h.home.y }; }
+      this.ev('stance', { x: h.x, y: h.y, v });
+      return true;
+    }
+    // 돌격하는 영웅이 다음에 맡을 적: 성문에 가장 가까운 적부터. 병사가 이미 붙든 적과 적장은 뒤로 미루고, 따라잡지 못할 적은 고르지 않는다
+    heroPrey(h) {
+      let best = null, bv = 1e9;
+      for (const e of this.enemies) {
+        if (e.dead || e.leaked || (h.ranged ? false : e.unblockable) || e.x < -6 || e.x > PK.W + 6 || e.y < -6 || e.y > PK.H + 6) continue;
+        const dd = dist(h.x, h.y, e.x, e.y), left = e.path.total - e.d;
+        if (!h.ranged && dd / h.speed > left / Math.max(1, e.speed * e.slowF)) continue;
+        let v = left + dd * 0.5;
+        if (e.boss) v += 5000;
+        if (!h.ranged && e.blockedBy && e.blockedBy !== h && !e.blockedBy.dead) v += 260;
+        if (e === h.enemy || e === h.prey) v -= 70;
+        if (v < bv) { bv = v; best = e; }
+      }
+      return best;
+    }
+    heroHunt() {
+      const h = this.hero;
+      if (!h || h.dead || h.stance !== 'charge') return;
+      // 크게 다치면 제자리로 물러나 추스른 뒤 다시 나간다
+      const f = h.hp / h.hpMax;
+      if (h.tired ? f >= PK.HERO_REST[1] : f < PK.HERO_REST[0]) { h.tired = !h.tired; this.release(h); }
+      if (h.tired) { h.prey = null; h.rally.x = h.home.x; h.rally.y = h.home.y; return; }
+      if (h.ranged) { // 활과 법술은 앞선 적이 사거리에 들 때까지만 다가간다
+        const e = (h.prey = this.heroPrey(h));
+        if (!e) { h.rally.x = h.home.x; h.rally.y = h.home.y; return; }
+        const dd = dist(h.x, h.y, e.x, e.y), keep = h.ranged.range * 0.8;
+        if (dd > keep) { h.rally.x = e.x + ((h.x - e.x) / dd) * keep; h.rally.y = e.y + ((h.y - e.y) / dd) * keep; }
+        else { h.rally.x = h.x; h.rally.y = h.y; }
+        return;
+      }
+      let e = h.enemy;
+      if (e && (e.dead || e.leaked)) { this.release(h); e = null; }
+      // 맞붙은 적은 끝까지 상대한다. 아직 달려가는 중이거나 병사를 거드는 중이면 더 급한 적으로 바꿀 수 있다
+      if (!e || e.blockedBy !== h || dist(h.x, h.y, e.x, e.y) > h.r + e.r + 16) {
+        const n = this.heroPrey(h);
+        if (n !== e) { this.release(h); h.enemy = e = n; }
+      }
+      const to = e || h.home;
+      h.rally.x = to.x; h.rally.y = to.y;
     }
     heroSkill(i, x, y) {
       const h = this.hero;
@@ -334,6 +387,57 @@
       }
       s.cdT = d.cd;
       return true;
+    }
+
+    /* 일기토: 영웅이 적장에게 일대일로 겨루기를 청한다. 겨루는 동안 전장의 시간은 멈춘다(update 가 바로 돌아온다).
+     *   duelStart(적장) → 합마다 duelRound() 로 적장의 자세를 받고 duelAnswer(수) 로 답한다(null = 시간이 다 됨) → duelEnd() 로 결과를 매긴다.
+     *   한 영웅은 같은 적장에게 한 번만 청할 수 있고, 어느 영웅이든 이기고 나면 그 적장과는 더 겨루지 않는다. */
+    canDuel(e) {
+      const h = this.hero;
+      return !!(h && !h.dead && !this.over && !this.duel && e && e.boss && !e.dead && !e.leaked && !e.duelWon && !(e.duels && e.duels[h.heroId] != null) && this.enemies.indexOf(e) >= 0);
+    }
+    duelTargets() { return this.enemies.filter((e) => this.canDuel(e)); }
+    duelStart(e) {
+      if (!this.canDuel(e)) return null;
+      const h = this.hero, D = PK.DUEL, lines = PK.duelLines(h.heroId, e.type);
+      const mul = (D.limitMul[this.diffId] || 1) * (D.worldMul[this.stage.world - 1] || 1);
+      this.duel = { boss: e, hero: h, lines, rival: !!lines.rival, round: 0, wins: 0, cur: null, limits: D.limit.map((v) => v * mul), log: [] };
+      return this.duel;
+    }
+    // 아직 한 합도 겨루지 않았으면 없던 일로 할 수 있다
+    duelCancel() { if (this.duel && this.duel.round === 0 && !this.duel.cur) { this.duel = null; return true; } return false; }
+    duelRound() {
+      const d = this.duel, D = PK.DUEL;
+      if (!d || d.cur || d.round >= D.rounds) return null;
+      const kinds = Object.keys(D.answer), last = d.log[d.log.length - 1];
+      let tell = kinds[Math.floor(this.rnd() * kinds.length)];
+      if (last && last.tell === tell && this.rnd() < 0.6) tell = kinds[(kinds.indexOf(tell) + 1 + Math.floor(this.rnd() * 2)) % kinds.length];
+      const feint = this.stage.world >= 2 && d.round === D.rounds - 1 && this.rnd() < 0.6, pool = (feint ? D.feints : D.tells)[tell];
+      d.cur = { tell, feint, say: pool[Math.floor(this.rnd() * pool.length)], limit: d.limits[d.round] };
+      return d.cur;
+    }
+    duelAnswer(move) {
+      const d = this.duel;
+      if (!d || !d.cur) return null;
+      const right = PK.DUEL.answer[d.cur.tell], ok = move === right, r = { tell: d.cur.tell, move, right, ok };
+      d.log.push(r); d.round++; d.cur = null;
+      if (ok) d.wins++;
+      return r;
+    }
+    duelEnd() {
+      const d = this.duel, D = PK.DUEL;
+      if (!d || d.round < D.rounds) return null;
+      const e = d.boss, h = d.hero, won = d.wins >= D.winAt;
+      const cut = Math.round(e.hpMax * (D.dmg[d.wins] + (won && d.rival ? D.rivalDmg : 0)));
+      this.duel = null;
+      (e.duels = e.duels || {})[h.heroId] = d.wins;
+      const out = { won, wins: d.wins, cut, rival: d.rival, killed: false, fell: false, boss: e.type, heroId: h.heroId };
+      if (won) { e.duelWon = true; e.stunT = Math.max(e.stunT, D.stun); this.stats.duels = (this.stats.duels || 0) + 1; (this.duelsWon = this.duelsWon || []).push(e.type); }
+      this.ev('duel', { won, wins: d.wins, cut, x: e.x, y: e.y, r: e.r, hx: h.x, hy: h.y, color: h.color, boss: e.type });
+      if (cut) { e.hp -= cut; if (e.hp <= 0) { this.kill(e, h); out.killed = true; } }
+      if (d.wins === 0) { h.armorBuff = 0; this.damageUnit(h, h.hpMax * 99, e); out.fell = true; }
+      else if (!won) h.hp = Math.max(1, h.hp - h.hpMax * D.hurt);
+      return out;
     }
 
     /* 주문 */
@@ -386,6 +490,7 @@
       const e = new Enemy(this, type, path, d0);
       this.spawnBuf.push(e);
       if (!this.seen[type]) { this.seen[type] = true; this.ev('newEnemy', { type }); }
+      if (e.boss) this.ev('bossIn', { type });
       return e;
     }
 
@@ -520,7 +625,7 @@
     /* 유닛 갱신 */
     assignUnits() {
       for (const u of this.units) {
-        if (u.dead) continue;
+        if (u.dead || (u.kind === 'hero' && u.stance === 'charge' && !u.ranged && !u.tired)) continue; // 돌격하는 영웅은 heroHunt 가 상대를 고른다
         const assisting = u.enemy && u.enemy.blockedBy !== u;
         if (u.enemy && !assisting) continue;
         let best = null, bd = 1e9, assist = null, ad = 1e9;
@@ -584,7 +689,7 @@
 
     /* 메인 갱신 */
     update(dt) {
-      if (this.over) return;
+      if (this.over || this.duel) return;
       this.time += dt;
       // 지연 효과(불벼락 낙하 등)
       for (let i = this.delayed.length - 1; i >= 0; i--) {
@@ -618,6 +723,7 @@
         for (const t of this.towers) if (dist(e.x, e.y, t.x, t.y) <= e.t.frostAura.radius) t.cdMul = e.t.frostAura.cdMul;
       }
 
+      this.heroHunt();
       this.assignUnits();
       for (const e of this.enemies) {
         if (e.dead) continue;
@@ -634,7 +740,7 @@
       if (h) {
         if (h.dead) {
           h.respT -= dt;
-          if (h.respT <= 0) { h.dead = false; h.hp = h.hpMax; h.x = h.rally.x; h.y = h.rally.y; h.enemy = null; h.idleT = 0; this.ev('revive', { x: h.x, y: h.y }); }
+          if (h.respT <= 0) { h.dead = false; h.hp = h.hpMax; h.x = h.rally.x = h.home.x; h.y = h.rally.y = h.home.y; h.enemy = null; h.idleT = 0; this.ev('revive', { x: h.x, y: h.y }); }
         }
         for (const s of h.skills) if (s.cdT > 0) s.cdT -= dt;
       }

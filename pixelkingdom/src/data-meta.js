@@ -356,6 +356,7 @@
   PK.HERO_ORDER = Object.keys(PK.HEROES).sort((a, b) => PK.HEROES[a].unlockAfter - PK.HEROES[b].unlockAfter);
   PK.NATIONS = ['신라', '백제', '고구려'];
   PK.HERO_RESPAWN = 15;
+  PK.HERO_REST = [0.25, 0.7]; // 돌격하던 영웅이 물러나는 체력 · 다시 나서는 체력
 
   // 누적 경험치 → 레벨(1~10)
   PK.HERO_XP = [0, 65, 279, 653, 1196, 1910, 2800, 3869, 5121, 6557];

@@ -209,6 +209,21 @@ canvas.ic, canvas.glyph { display: block; flex: none; }
 .abtn .cd { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(0, 0, 0, .7); }
 .abtn .cdnum { position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; }
 .abtn-lock { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 14, 20, .82); font-size: 12px; font-weight: 800; color: var(--dim); }
+.abtn.stance { width: 50px; border-color: var(--c); }
+/* 일기토 단추: 적장이 있는 동안 미리보기 자리에 놓인다 */
+.duelbox { display: none; flex: 1; min-width: 0; gap: 8px; align-items: stretch; }
+.bar.duel .duelbox { display: flex; }
+.bar.duel .preview { display: none; }
+.duelbtn { flex: 1; min-width: 0; max-width: 340px; display: flex; gap: 10px; align-items: center; padding: 6px 12px 6px 8px; border-radius: 12px; text-align: left; color: #ffe9a8; background: linear-gradient(#5a2230, #38141f); border: 2px solid var(--gold); animation: duelglow 1.4s ease-in-out infinite; }
+.duelbtn:hover { filter: brightness(1.2); }
+.duelbtn:disabled { animation: none; opacity: .55; border-color: var(--line2); }
+.duelbtn .ic { flex: none; }
+.duel-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.duel-txt b { font-size: 16px; white-space: nowrap; }
+.duel-txt b em { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--gold); color: #1b1500; font-style: normal; font-size: 11px; vertical-align: 2px; }
+.duel-txt small { color: #f0c8ce; font-size: 12px; }
+.duelbox.two .more { display: none; } /* 적장이 둘이면 이름만 */
+@keyframes duelglow { 50% { box-shadow: 0 0 0 4px rgba(244, 196, 48, .28); } }
 .preview { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: center; }
 .pv-label { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
 .pv-label small { color: var(--dim); font-size: 12px; }
@@ -286,6 +301,65 @@ canvas.ic, canvas.glyph { display: block; flex: none; }
 .book-hist li { padding: 7px 10px; border-radius: 10px; background: var(--deep); border: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
 .book-hist b { display: block; color: var(--blue); font-size: 12.5px; }
 .news li.hist em { color: var(--blue); }
+
+/* ── 일기토 창 ── */
+.modal.duel { width: min(680px, 100%); overflow: hidden; border-color: var(--gold); }
+.modal.duel .modal-body { padding: 0; }
+.dl-arena { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; padding: 12px 14px 8px; background: linear-gradient(rgba(10, 14, 20, .55), rgba(10, 14, 20, .15) 62%, transparent 62%), linear-gradient(var(--g1) 62%, var(--g2) 62%); }
+.dl-f { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 2px; min-width: 0; }
+.dl-pose { transition: transform .18s; transform-origin: 50% 100%; }
+.dl-pose .ic { display: block; filter: drop-shadow(0 6px 4px rgba(0, 0, 0, .4)); }
+.dl-f.foe .ic { transform: scaleX(-1); }
+.dl-name { padding: 2px 12px; border-radius: 8px; background: rgba(10, 14, 20, .78); border-bottom: 3px solid var(--c); font-size: 15px; }
+.dl-say { visibility: hidden; min-height: 44px; max-width: 240px; margin: 0 0 4px; padding: 7px 12px; border-radius: 12px; background: #f6efe0; color: #221a10; font-size: 13.5px; font-weight: 700; line-height: 1.4; text-align: center; word-break: keep-all; display: grid; place-items: center; }
+.dl-say.on { visibility: visible; animation: popin .18s; }
+.dl-vs { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 6px; }
+.dl-mid { padding: 4px 12px; border-radius: 10px; background: rgba(10, 14, 20, .8); color: var(--gold); font-size: 17px; white-space: nowrap; }
+.dl-pips { display: flex; gap: 6px; }
+.dl-pips i { width: 14px; height: 14px; border-radius: 50%; background: rgba(10, 14, 20, .7); border: 2px solid #cfd8e4; }
+.dl-pips i.ok { background: var(--green); }
+.dl-pips i.no { background: var(--red); }
+.dl-panel { display: flex; flex-direction: column; gap: 10px; min-height: 172px; justify-content: center; padding: 12px 16px 14px; }
+.dl-panel p { margin: 0; text-align: center; word-break: keep-all; }
+.dl-rule { font-size: 14px; line-height: 1.6; color: #c8d2de; }
+.dl-rule b { color: #fff; white-space: nowrap; }
+.dl-rival { padding: 6px 10px; border-radius: 10px; background: rgba(244, 196, 48, .12); border: 1px solid rgba(244, 196, 48, .4); font-size: 13px; line-height: 1.4; }
+.dl-rival em { margin-right: 8px; font-style: normal; font-weight: 800; color: var(--gold); }
+.dl-btns { display: flex; justify-content: center; gap: 10px; }
+.dl-tell { font-size: 19px; font-weight: 800; }
+.dl-tell.wait { color: var(--dim); }
+.dl-tell.ok { color: #8ff0ae; }
+.dl-tell.no { color: #ff9d8f; }
+.dl-time { height: 8px; border-radius: 4px; background: #0b0f15; overflow: hidden; }
+.dl-time i { display: block; height: 100%; background: var(--gold); }
+.dl-time i.low { background: var(--red); }
+.dl-moves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dl-move { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 4px 8px; border-radius: 12px; background: var(--deep); border: 2px solid var(--c); }
+.dl-move b { font-size: 16px; }
+.dl-move kbd { position: absolute; top: 4px; right: 7px; font: 700 11px/1 system-ui, sans-serif; color: var(--dim); }
+.dl-move:disabled { opacity: .5; }
+.dl-move.right { opacity: 1; background: #1c3526; border-color: var(--green); }
+.dl-move.wrong { opacity: 1; background: #4a1f1f; border-color: var(--red); }
+.dl-out { justify-content: center; margin: 0; }
+/* 적장의 자세(오른쪽에 서서 왼쪽을 본다) */
+.dl-pose.heavy { transform: translateY(-16px) rotate(16deg) scale(1.08); }
+.dl-pose.thrust { transform: translateX(-22px) rotate(-12deg) scaleY(.93); }
+.dl-pose.open { transform: translateY(3px) rotate(9deg) scaleY(.9); filter: brightness(.8); }
+.dl-pose.feint-heavy { animation: dlf1 .5s forwards; }
+.dl-pose.feint-thrust { animation: dlf2 .5s forwards; }
+.dl-pose.feint-open { animation: dlf3 .5s forwards; }
+@keyframes dlf1 { 45% { transform: translateX(-20px) rotate(-10deg); } 100% { transform: translateY(-16px) rotate(16deg) scale(1.08); } }
+@keyframes dlf2 { 45% { transform: translateY(-14px) rotate(14deg); } 100% { transform: translateX(-22px) rotate(-12deg) scaleY(.93); } }
+@keyframes dlf3 { 45% { transform: translateY(-14px) rotate(14deg); } 100% { transform: translateY(3px) rotate(9deg) scaleY(.9); filter: brightness(.8); } }
+.dl-pose.hurt { animation: dlhurt .5s; }
+.me .dl-pose.lunge { animation: dll .45s; }
+.foe .dl-pose.lunge { animation: dlr .45s; }
+.dl-pose.proud { animation: dlproud .5s; }
+.dl-pose.down { transform: translateY(8px) scaleY(.82); filter: grayscale(.7) brightness(.75); }
+@keyframes dll { 40% { transform: translateX(70px) rotate(10deg); } }
+@keyframes dlr { 40% { transform: translateX(-70px) rotate(-10deg); } }
+@keyframes dlhurt { 20% { transform: translateX(-9px); filter: brightness(2.2); } 45% { transform: translateX(8px); } 70% { transform: translateX(-5px); } }
+@keyframes dlproud { 45% { transform: translateY(-14px); } }
 
 .brief { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; }
 .minimap { display: block; max-width: 100%; height: auto !important; border-radius: 10px; border: 1px solid var(--line); }
@@ -416,7 +490,14 @@ button.en-chip:hover { border-color: #fff; }
   .spells { border-right: 0; padding-right: 0; margin-left: auto; }
   .hero-info { width: 84px; }
   .abtn { width: 62px; height: 54px; }
-  .preview { flex-basis: 100%; }
+  .preview, .duelbox { flex-basis: 100%; }
+  .abtn.stance { width: 46px; }
+  .duelbtn { max-width: none; }
+  .dl-arena { padding: 10px 8px 6px; }
+  .dl-say { font-size: 12.5px; padding: 6px 8px; min-height: 60px; }
+  .dl-mid { font-size: 14px; padding: 3px 8px; }
+  .dl-pips i { width: 11px; height: 11px; }
+  .dl-tell { font-size: 17px; }
   .track { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
   .track::before { display: none; }
   .brief { grid-template-columns: minmax(0, 1fr); }
@@ -451,6 +532,16 @@ button.en-chip:hover { border-color: #fff; }
   .skills { flex-basis: 100%; }
   .spells { border-right: 0; padding-right: 0; margin-left: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
   .abtn { width: auto; flex: 1; height: 48px; }
+  .abtn.stance { width: 48px; flex: none; }
+  .duelbox { flex: none; flex-direction: column; gap: 6px; }
+  .duelbtn { flex: none; max-width: none; padding: 5px 8px 5px 6px; gap: 8px; }
+  .duelbtn .ic { width: 32px !important; height: 32px !important; }
+  .dl-arena { padding: 8px 14px 4px; }
+  .dl-pose .ic { width: 96px !important; height: 96px !important; }
+  .dl-say { min-height: 40px; margin-bottom: 0; padding: 4px 10px; font-size: 12.5px; line-height: 1.3; }
+  .dl-panel { gap: 7px; min-height: 158px; padding: 8px 14px 10px; }
+  .dl-rule { font-size: 12.5px; line-height: 1.45; }
+  .dl-move { flex-direction: row; justify-content: center; gap: 8px; padding: 9px 4px; }
   /* 다음 웨이브 미리보기는 기둥 맨 아래라, 기둥이 화면보다 길어지면 적 칸부터 잘려 안 보인다.
      그래서 기둥을 낮게 짜고(이름표는 한 줄), 적 종류가 많아도(한 웨이브에 5종까지) 한 줄에 다 들어가게 칸을 나눠 준다 */
   .preview { flex-direction: column; align-items: stretch; flex: none; flex-basis: auto; gap: 4px; }
@@ -502,4 +593,13 @@ button.en-chip:hover { border-color: #fff; }
   .upg-det { padding: 5px 10px; }
   .upg-row { margin-bottom: 6px; }
   .upg-node { min-height: 44px; padding: 4px 3px; }
+}
+/* 아주 낮은 가로 화면에서도 일기토 창이 스크롤 없이 다 보이게 */
+@media (max-height: 350px) and (orientation: landscape) {
+  .dl-pose .ic { width: 76px !important; height: 76px !important; }
+  .dl-say { min-height: 32px; padding: 3px 10px; }
+  .dl-panel { gap: 5px; min-height: 146px; padding: 6px 12px 8px; }
+  .dl-rival { padding: 4px 10px; }
+  .dl-panel .btn.big { padding: 9px 22px; font-size: 16px; }
+  .duelbtn { padding: 3px 8px 3px 6px; }
 }

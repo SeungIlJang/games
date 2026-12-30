@@ -15,7 +15,9 @@
     gold: '적을 쓰러뜨리면 골드를 얻습니다. 골드가 모이면 탑을 더 짓거나, 지은 탑을 눌러 강화하세요.',
     early: '다음 웨이브를 미리 부르면 남은 시간만큼 보너스 골드를 받습니다. 여유가 있을 때만 누르세요.',
     reinf: '아래의 「증원군」을 누른 뒤 길 위를 누르면 임시 병사가 나타나 적을 막아 줍니다.',
-    hero: '영웅이 합류했습니다! 영웅을 누른 뒤 원하는 곳을 누르면 그곳으로 가서 싸웁니다. 기술은 아래 버튼으로 씁니다.',
+    hero: '영웅이 합류했습니다! 스스로 적을 찾아 싸웁니다. 영웅을 누른 뒤 원하는 곳을 누르면 그 자리를 지킵니다. 기술은 아래 버튼으로 씁니다.',
+    stance: '이제 영웅이 스스로 적을 찾아 돌격합니다. 「돌격 중」 버튼을 누르거나 영웅에게 자리를 정해 주면 그 자리를 지킵니다.',
+    duel: '적장이 나타났습니다! 「일기토」를 누르면 영웅이 적장에게 일대일로 겨루기를 청합니다. 이기면 적장의 체력이 크게 깎입니다.',
     meteor: '「불벼락」 주문이 열렸습니다. 적이 뭉친 곳에 떨어뜨리세요. 한 번 쓰면 다시 쓰기까지 시간이 걸립니다.',
     pause: '일시정지(❚❚) 중에도 탑을 짓고 강화할 수 있습니다. 급할 때는 멈추고 생각하세요.',
     spec: '3단계 탑은 이제 「특화」할 수 있습니다. 탑을 눌러 두 갈래 중 하나를 고르세요.',
@@ -77,7 +79,8 @@
     speed = d.speed === 2 ? 2 : 1;
     cache = {};
     R.setStage(stage); R.clearFx();
-    U.closeAll(); U.show('stage');
+    PK.DuelUI.reset(); U.closeAll(); U.show('stage');
+    dom.duelbox.innerHTML = ''; dom.bar.classList.remove('duel');
     buildHud(); layout(); hidePopup(); clearOverlay();
     dom.btnSpeed.textContent = speed + '×'; dom.btnSpeed.classList.toggle('fast', speed > 1);
     setPaused(false);
@@ -117,7 +120,7 @@
     halt();
     const g = game;
     PK.Meta.showResult({ sid: stage.id, won: g.won, lives: g.lives, livesMax: g.livesMax, time: g.time, kills: g.stats.kills, bonus: g.stats.bonus,
-      leaked: g.stats.leaked, wave: g.waveIndex + 1, waves: g.waves.length, heroId: cfg.heroId, diff: cfg.diff });
+      leaked: g.stats.leaked, wave: g.waveIndex + 1, waves: g.waves.length, heroId: cfg.heroId, diff: cfg.diff, duels: g.duelsWon || [] });
   }
 
   /* ── 엔진 이벤트 → 효과·소리 ── */
@@ -152,6 +155,12 @@
       case 'silence': R.ring(e.x, e.y, e.r, '#e05a4a', 0.7, 4); R.ring(e.x, e.y, e.r * 0.6, '#7a2a3a', 0.7, 8); A.play('silence'); banner('주변 탑이 잠시 멈춘다!', 'warn', 1.4); break;
       case 'enrage': R.ring(e.x, e.y, 90, '#ff4a3a', 0.8, 6); R.shake(8); A.play('enrage'); banner('적장이 마지막 돌격에 나섰다!', 'boss', 2.2); break;
       case 'cleave': R.ring(e.x, e.y, e.r, '#ffffff', 0.25, 3); break;
+      case 'stance': R.ring(e.x, e.y, 30, e.v === 'charge' ? '#ff8a6b' : '#7fb2ff', 0.45, 3); R.float(e.x, e.y - 40, e.v === 'charge' ? '돌격!' : '이곳을 지킨다', '#ffffff', 13, 0.9); A.play(e.v === 'charge' ? 'charge' : 'guard'); break;
+      case 'bossIn': bossIn(e.type); break;
+      case 'duel':
+        if (e.cut) { R.ring(e.x, e.y, 80, e.color, 0.8, 7, true); R.burst(e.x, e.y, '#ffffff', { n: 26, speed: 200, life: 0.8, size: 4 }); R.float(e.x, e.y - e.r - 16, '-' + e.cut, '#ffe14d', 20, 1.4); R.shake(9); A.play('smash'); }
+        banner(e.won ? '일기토 승리!' : '일기토에서 밀렸다…', e.won ? 'win' : 'warn', 2.2, e.won ? PK.ENEMIES[e.boss].name + '의 기세가 꺾였다' : '');
+        break;
       case 'beam':
         R.beam([{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }], e.crit ? '#fff3a0' : '#e9f2ff', 0.16, e.crit ? 4 : 2);
         R.burst(e.x2, e.y2, '#ffffff', { n: 4, speed: 60, life: 0.25, size: 2 });
@@ -205,6 +214,12 @@
     A.play(e.boss ? 'bossWave' : 'wave');
     tutorialOn('wave', e.n);
   }
+  // 적장이 들어설 때 한마디 한다
+  function bossIn(type) {
+    const line = PK.duelLines(game.hero ? game.hero.heroId : '', type).enter;
+    banner(PK.ENEMIES[type].name, 'boss', 3.4, line ? '“' + line + '”' : '');
+    if (game.hero) tip('duel');
+  }
   function onEnd(won) {
     ended = true; endTimer = won ? 1.8 : 1.3;
     ui.arm = null; select(null);
@@ -254,7 +269,8 @@
   function tutorialStart() {
     const sid = stage.id, caps = game.caps;
     if (sid === 1) { if (tip('build')) ui.hintSpot = 0; }
-    else if (game.hero && tip('hero')) { /* 영웅 안내 */ }
+    else if (game.hero && tip('hero')) { Save.data.tips.stance = 1; Save.save(); }
+    else if (game.hero && tip('stance')) { /* 예전부터 하던 사람에게: 영웅이 움직이는 방식이 바뀌었다 */ }
     else if (caps.spells.meteor && tip('meteor')) { /* 불벼락 안내 */ }
     else if (sid >= 4 && tip('pause')) { /* 일시정지 안내 */ }
     else if (Object.keys(caps.specs).length && tip('spec')) { /* 특화 안내 */ }
@@ -289,6 +305,9 @@
       dom.heroHp = el('i');
       dom.heroState = el('span', { class: 'hero-state' });
       const sk = el('div', { class: 'skills' });
+      dom.stance = el('button', { class: 'abtn stance', type: 'button', title: '돌격 ↔ 수비 (E)' });
+      dom.stance.addEventListener('click', toggleStance);
+      sk.appendChild(dom.stance);
       h.skills.forEach((s, i) => {
         const b = cdButton(s.def.id, s.def.name, SKILL_KEYS[i], H.color, s.unlocked ? null : 'Lv' + s.def.lvl);
         b.el.addEventListener('click', () => useSkill(i));
@@ -305,6 +324,25 @@
       dom.spellBtns[id] = b; dom.spells.appendChild(b.el);
     }
     dom.spells.classList.toggle('off', !Object.keys(dom.spellBtns).length);
+  }
+  // 적장이 있는 동안에는 웨이브 미리보기 자리에 일기토 단추를 둔다(전장을 가리지 않게)
+  function drawDuel() {
+    const h = game.hero, box = dom.duelbox;
+    const foes = !h || game.over ? [] : game.enemies.filter((e) => e.boss && !e.dead && !e.duelWon && e.d > 24 && !(e.duels && e.duels[h.heroId] != null));
+    const key = foes.map((e) => e.id).join(',') + (foes.length ? (h.dead ? 'x' : 'o') + h.heroId : '');
+    if (cache.duel === key) return;
+    cache.duel = key;
+    dom.bar.classList.toggle('duel', foes.length > 0);
+    box.innerHTML = '';
+    box.classList.toggle('two', foes.length > 1);
+    for (const e of foes) {
+      const rival = PK.duelLines(h.heroId, e.type).rival;
+      const b = el('button', { class: 'duelbtn', type: 'button', title: '일기토 (D)' }, R.icon('enemy', e.type, 40),
+        el('span', { class: 'duel-txt' }, el('b', null, '일기토', rival ? el('em', { text: '인연' }) : null), h.dead ? el('small', { text: '영웅이 부활하면 청할 수 있다' }) : el('small', null, e.t.name, el('span', { class: 'more', text: '에게 겨루기를 청한다' }))));
+      if (h.dead) b.disabled = true;
+      b.addEventListener('click', () => openDuel(e));
+      box.appendChild(b);
+    }
   }
   function setText(key, node, v) { if (cache[key] !== v) { cache[key] = v; node.textContent = v; } }
   function updCd(b, cdT, cd, armed, off) {
@@ -337,7 +375,13 @@
     if (h) {
       const f = h.dead ? 0 : h.hp / h.hpMax, w = Math.round(f * 100);
       if (cache.hhp !== w) { cache.hhp = w; dom.heroHp.style.width = w + '%'; dom.heroHp.className = f > 0.5 ? '' : f > 0.25 ? 'mid' : 'low'; }
-      setText('hst', dom.heroState, h.dead ? '부활까지 ' + Math.ceil(h.respT) + '초' : Math.ceil(h.hp) + ' / ' + h.hpMax);
+      setText('hst', dom.heroState, h.dead ? '부활까지 ' + Math.ceil(h.respT) + '초' : h.tired && h.stance === 'charge' ? '추스르는 중' : Math.ceil(h.hp) + ' / ' + h.hpMax);
+      if (cache.stance !== h.stance) {
+        cache.stance = h.stance;
+        const ch = h.stance === 'charge', col = ch ? '#ff8a6b' : '#7fb2ff';
+        dom.stance.innerHTML = ''; dom.stance.style.setProperty('--c', col);
+        dom.stance.append(glyph(ch ? 'charge' : 'guard', col, 22), el('span', { class: 'abtn-name', text: ch ? '돌격 중' : '수비 중' }), el('kbd', { text: 'E' }));
+      }
       if (cache.hdead !== h.dead) { cache.hdead = h.dead; dom.heroCard.classList.toggle('dead', h.dead); }
       const selH = !!(ui.sel && ui.sel.kind === 'hero');
       if (cache.hsel !== selH) { cache.hsel = selH; dom.heroCard.classList.toggle('sel', selH); }
@@ -345,6 +389,7 @@
       if (h.dead && ui.arm && ui.arm.kind === 'skill') { ui.arm = null; updateArmHint(); }
       h.skills.forEach((s, i) => updCd(dom.skillBtns[i], s.unlocked ? s.cdT : 0, s.def.cd, !!(ui.arm && ui.arm.kind === 'skill' && ui.arm.idx === i), h.dead || !s.unlocked));
     }
+    drawDuel();
     for (const id in dom.spellBtns) { const sp = g.spells[id]; updCd(dom.spellBtns[id], sp.cdT, sp.cd, !!(ui.arm && ui.arm.kind === 'spell' && ui.arm.id === id), false); }
 
     if (dom.popup.classList.contains('on')) {
@@ -512,7 +557,7 @@
       if (a.kind === 'spell') txt = PK.SPELLS[a.id].name + ' — ' + (a.id === 'meteor' ? '떨어뜨릴 곳을 누르세요' : '병사를 부를 길 위를 누르세요');
       else if (a.kind === 'skill') txt = game.hero.skills[a.idx].def.name + ' — 사용할 곳을 누르세요';
       else txt = '집결지 — 병사가 설 길 위를 누르세요 (사거리 안)';
-    } else if (ui.sel && ui.sel.kind === 'hero') txt = PK.HEROES[game.hero.heroId].name + ' 선택됨 — 이동할 곳을 누르세요';
+    } else if (ui.sel && ui.sel.kind === 'hero') txt = PK.HEROES[game.hero.heroId].name + ' 선택됨 — 지킬 곳을 누르세요';
     dom.armhint.innerHTML = '';
     if (txt) dom.armhint.append(el('span', { text: txt }), el('button', { class: 'mini', type: 'button', onclick: () => { A.play('ui'); cancel(); } }, '취소'));
     dom.armhint.classList.toggle('on', !!txt);
@@ -553,6 +598,20 @@
       if (touch) ui.pointer = null;
       updateArmHint();
     } else game.heroSkill(i, h.x, h.y);
+  }
+  function toggleStance() {
+    const h = game && game.hero;
+    if (!h || game.over) return;
+    if (h.dead) { deny('영웅이 부활하는 중입니다'); return; }
+    closeTip('stance'); closeTip('hero');
+    game.heroStance(h.stance === 'charge' ? 'hold' : 'charge');
+  }
+  function openDuel(e) {
+    if (!game || game.over || U.modalOpen()) return;
+    e = e || game.duelTargets()[0];
+    if (!e || !game.duelStart(e)) { deny(); return; }
+    ui.arm = null; select(null, true); closeTip('duel');
+    PK.DuelUI.open(game, () => { cache.duel = null; });
   }
   function callWave() {
     if (!game || game.over) return;
@@ -630,7 +689,7 @@
   function init() {
     const ids = { name: 'hud-name', lives: 'hud-lives', gold: 'hud-gold', wave: 'hud-wave', chipLife: 'chip-life', chipGold: 'chip-gold', btnWave: 'btn-wave', btnSpeed: 'btn-speed',
       btnPause: 'btn-pause', btnMenu: 'btn-menu', field: 'field', cv: 'cv', overlay: 'overlay', banner: 'banner', tip: 'tip', toasts: 'toasts', armhint: 'armhint', paused: 'paused',
-      popup: 'popup', heroCard: 'hero-card', spells: 'spells', preview: 'preview' };
+      popup: 'popup', heroCard: 'hero-card', spells: 'spells', preview: 'preview', bar: 'bar', duelbox: 'duelbox' };
     for (const k in ids) dom[k] = document.getElementById(ids[k]);
     R.init(dom.cv);
     dom.btnWave.addEventListener('click', callWave);
@@ -661,6 +720,8 @@
         case 'KeyH': selectHero(); break;
         case 'KeyQ': useSkill(0); break;
         case 'KeyW': useSkill(1); break;
+        case 'KeyE': toggleStance(); break;
+        case 'KeyD': if (game.duelTargets().length) openDuel(); break;
         case 'Digit1': case 'Numpad1': armSpell('meteor'); break;
         case 'Digit2': case 'Numpad2': armSpell('reinf'); break;
       }
