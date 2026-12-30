@@ -721,6 +721,8 @@
     ui.arm = null; select(null, true); closeTip('duel');
     PK.DuelUI.open(game, () => { cache.duel = null; });
   }
+  // 앱의 뒤로 가기: Esc 와 같다 — 고르던 것이 있으면 취소하고, 없으면 일시정지 창을 띄운다
+  function back() { if (!game || U.modalOpen()) return; if (ui.arm || ui.sel) cancel(); else openMenu(); }
   function callWave() {
     if (!game || game.over) return;
     if (!game.callWave()) deny();
@@ -821,7 +823,7 @@
     window.addEventListener('keydown', (e) => {
       if (U.screen !== 'stage' || !game || U.modalOpen() || e.repeat) return;
       switch (e.code) {
-        case 'Escape': if (ui.arm || ui.sel) cancel(); else openMenu(); break;
+        case 'Escape': back(); break;
         case 'Space': e.preventDefault(); callWave(); break;
         case 'KeyP': setPaused(!paused); break;
         case 'KeyF': toggleSpeed(); break;
@@ -838,5 +840,5 @@
     });
   }
 
-  PK.Stage = { init, start, quit, layout, glyph, advance, active: () => !!game && !!raf, game: () => game, ui, setSpeed: (v) => { speed = v; } };
+  PK.Stage = { init, start, quit, layout, glyph, advance, back, active: () => !!game && !!raf, game: () => game, ui, setSpeed: (v) => { speed = v; } };
 })();

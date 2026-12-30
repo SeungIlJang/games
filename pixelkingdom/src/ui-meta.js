@@ -26,7 +26,7 @@
       U.btn(has ? '이어하기' : '시작하기', 'primary big', () => showMap(Save.lastOpen())),
       U.btn('도감', 'ghost', () => openCodex()),
       U.btn('설정', 'ghost', () => openSettings()));
-    $('#title-foot').textContent = has ? '모은 별 ' + Save.totalStars() + ' / ' + MAX_STARS() + ' · 플레이 시간 ' + PK.fmtTime(Save.data.playSec) : '모든 그림은 코드로 그린 도형입니다';
+    $('#title-foot').textContent = has ? '모은 별 ' + Save.totalStars() + ' / ' + MAX_STARS() + ' · 플레이 시간 ' + PK.fmtTime(Save.data.playSec) : '진행 상황은 이 기기에 자동으로 저장됩니다';
     // 이 판의 버전(index.html 의 PK.RELEASE). 방금 새 판으로 바뀌었으면 그것도 알린다
     const rel = PK.RELEASE || { label: '' }, ver = $('#title-ver');
     ver.innerHTML = '';
@@ -536,7 +536,7 @@
       body.appendChild(U.btn('처음부터 다시 (저장 지우기)', 'danger wide', () => U.confirm('저장 지우기', '모든 진행 상황(별·업그레이드·영웅 레벨)이 사라집니다. 되돌릴 수 없습니다.', '지우기', () => {
         Save.reset(); U.closeAll(); PK.Stage.quit(); showTitle();
       })));
-      body.appendChild(el('p', { class: 'dim', text: '진행 상황은 이 기기의 브라우저에 자동으로 저장됩니다.' }));
+      body.appendChild(el('p', { class: 'dim', text: '진행 상황은 이 기기에 자동으로 저장됩니다.' }));
     }
     draw();
     return m;
