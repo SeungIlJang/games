@@ -68,6 +68,7 @@
    * design/ 의 디자인 결과물을 tools/buildart.js 가 src/art.js(PK.ART)로 모은다.
    * 어떤 캐릭터의 그림이 있으면 도형 대신 그 그림을 그리고, 없으면 지금처럼 도형으로 그린다. */
   const DOT = 2; // 그림의 점 하나 = 논리 좌표 2 (굵은 점 — 그림을 심플하게 유지한다)
+  const HERO_K = 1.5; // 전장의 영웅은 병사보다 한눈에 띄게 1.5배로 키운다(적장은 2배 — enemySprite)
   const sprites = {};
   function sprite(tbl, id) {
     const key = tbl + '.' + id;
@@ -88,6 +89,18 @@
     k = k || 1;
     c.save(); c.imageSmoothingEnabled = false; c.translate(x, footY); if (face < 0) c.scale(-1, 1);
     c.drawImage(sp.cv, (-sp.w / 2) * k, -sp.h * k, sp.w * k, sp.h * k); c.restore();
+  }
+  // 메뉴용 그림: 둘레에 옅은 테를 한 점 두른다. 메뉴의 칸은 거의 검어서, 그대로 넣으면 검은 외곽선과 검은 모자·머리가 배경에 묻힌다.
+  const RIM = '#566a83';
+  function rimmed(sp) {
+    if (sp.rim) return sp.rim;
+    const w = sp.cv.width + 2, h = sp.cv.height + 2, el = document.createElement('canvas');
+    el.width = w; el.height = h;
+    const c = el.getContext('2d');
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) c.drawImage(sp.cv, i, j);
+    c.globalCompositeOperation = 'source-in'; c.fillStyle = RIM; c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-over'; c.drawImage(sp.cv, 1, 1);
+    return (sp.rim = { cv: el, w: w * DOT, h: h * DOT });
   }
   // 적의 그림. 적장은 무사 크기로 그린 그림을 두 배로 키워 쓴다. 적장으로 선 무사는 따로 그린 그림이 없으면 영웅 그림을 쓴다.
   function enemySprite(t) {
@@ -475,6 +488,17 @@
   }
 
   /* ── 병사·영웅 ───────────────────────────────────────────── */
+  // 영웅 둘레의 테(기술 효과 · 선택 표시). 그림은 키가 커서 몸을 두르지 않고 발밑에 깐다.
+  function heroRing(c, x, y, r, pad, spr) {
+    c.beginPath();
+    if (spr) c.ellipse(x, y + r * 0.9 - 1, r * HERO_K + pad, (r * HERO_K + pad) * 0.45, 0, 0, TAU);
+    else c.arc(x, y, r + pad, 0, TAU);
+  }
+  // 누른 곳이 영웅의 몸(발끝부터 머리 위까지)인지. 발치만 재면 키 큰 그림의 머리를 눌렀을 때 놓친다.
+  R.onHero = function (h, px, py) {
+    const spr = sprite('unitPx', h.heroId), foot = h.y + h.r * 0.9;
+    return !!spr && Math.abs(px - h.x) <= h.r * HERO_K && py <= foot && py >= foot - spr.h * HERO_K;
+  };
   function drawUnit(c, u, time, icon) {
     const r = u.r, face = u.face || 1;
     // 칠 때마다 적 쪽으로 몸을 내밀었다가 돌아온다. 그림(스프라이트)일 때도 싸우는 것이 보인다.
@@ -482,21 +506,23 @@
     const x = u.x + face * lunge;
     const bob = icon || u.enemy ? 0 : Math.abs(Math.sin(time * 7 + (u.id || 0))) * 1.2;
     const y = u.y - bob;
-    if (!icon) shadow(c, u.x, u.y + r * 0.9, r);
     const troop = u.troop || (u.owner && u.owner.spec) || 'nangdo';
     const spr = sprite('unitPx', u.kind === 'hero' ? u.heroId : u.kind === 'reinf' ? 'reinf' : troop);
-    const top = spr ? y + r * 0.9 - spr.h : y - r; // 머리 위(체력 막대를 놓는 높이)
+    const k = u.kind === 'hero' ? HERO_K : 1, foot = y + r * 0.9;
+    const top = spr ? foot - spr.h * k : y - r; // 머리 위(체력 막대를 놓는 높이)
+    if (!icon) shadow(c, u.x, u.y + r * 0.9, spr ? r * k : r);
     if (u.kind === 'hero') {
       const col = u.color, dark = shade(col, -70);
-      if (u.armorBuff > 0) { c.strokeStyle = 'rgba(110,220,140,.9)'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r + 7, 0, TAU); c.stroke(); }
-      if (u.haste > 1) { c.strokeStyle = 'rgba(255,230,90,.9)'; c.lineWidth = 2; c.setLineDash([4, 4]); c.beginPath(); c.arc(x, y, r + 7, 0, TAU); c.stroke(); c.setLineDash([]); }
-      if (spr) drawSprite(c, spr, x, y + r * 0.9, face);
+      if (u.armorBuff > 0) { c.strokeStyle = 'rgba(110,220,140,.9)'; c.lineWidth = 3; heroRing(c, x, y, r, 7, spr); c.stroke(); }
+      if (u.haste > 1) { c.strokeStyle = 'rgba(255,230,90,.9)'; c.lineWidth = 2; c.setLineDash([4, 4]); heroRing(c, x, y, r, 11, spr); c.stroke(); c.setLineDash([]); }
+      if (spr) drawSprite(c, spr, x, foot, face, k);
       else {
       drawFigure(c, PK.HEROES[u.heroId], x, y, r, face, u.swingT > 0 ? u.swingT / 0.2 : 0);
       }
       if (icon) return;
-      hpbar(c, u.x - r - 2, top - 13, r * 2 + 4, u.hp / u.hpMax, 5);
-      c.fillStyle = '#fff'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('Lv' + u.level, u.x, top - 17);
+      const bar = Math.max(top, 28); // 맨 위 길목에 서면 머리는 잘려도 체력과 레벨은 화면 안에 남긴다
+      hpbar(c, u.x - r - 2, bar - 13, r * 2 + 4, u.hp / u.hpMax, 5);
+      c.fillStyle = '#fff'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('Lv' + u.level, u.x, bar - 17);
       return;
     }
     // 병사는 색이 아니라 차림으로 구분한다: 낭도(투구·칼) / 장창당(쇠 투구·둥근 방패·아주 긴 창) / 결사대(머리띠·쌍칼)
@@ -779,7 +805,7 @@
         c.globalAlpha = 0.5; c.fillStyle = h.color; starPath(c, h.rally.x, h.rally.y, 12, 5.5, 5, -Math.PI / 2); c.fill(); c.globalAlpha = 1;
         c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.fillText('부활 ' + Math.ceil(h.respT) + '초', h.rally.x, h.rally.y - 18);
       } else if (ui.sel && ui.sel.kind === 'hero') {
-        c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.arc(h.x, h.y, h.r + 9, 0, TAU); c.stroke(); c.setLineDash([]);
+        c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.setLineDash([5, 4]); heroRing(c, h.x, h.y, h.r, 9, sprite('unitPx', h.heroId)); c.stroke(); c.setLineDash([]);
         if (h.ranged) { c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 1.5; c.beginPath(); c.arc(h.x, h.y, h.ranged.range, 0, TAU); c.stroke(); }
         if (PK.dist(h.x, h.y, h.rally.x, h.rally.y) > 6) flag(c, h.rally.x, h.rally.y, h.color);
       }
@@ -830,7 +856,7 @@
   /* ── 아이콘(도감·메뉴에서 쓰는 작은 캔버스) ─────────────── */
   R.icon = function (kind, id, size) {
     size = size || 40;
-    const el = document.createElement('canvas'), d = Math.min(2, window.devicePixelRatio || 1);
+    const el = document.createElement('canvas'), d = PK.clamp(Math.ceil(window.devicePixelRatio || 1), 2, 3);
     el.width = size * d; el.height = size * d; el.style.width = size + 'px'; el.style.height = size + 'px';
     el.className = 'ic';
     const c = el.getContext('2d');
@@ -838,8 +864,8 @@
     const es = kind === 'enemy' ? enemySprite(PK.ENEMIES[id]) : null;
     const spr = kind === 'enemy' ? es && es.sp : sprite(kind === 'tower' ? 'towerPx' : 'unitPx', kind === 'soldier' && !PK.SPECS[id] ? 'nangdo' : id);
     if (spr) { // 그림이 있으면 칸에 맞춰 넣는다
-      const f = Math.min((size * 0.92) / spr.w, (size * 0.92) / spr.h, 3);
-      c.imageSmoothingEnabled = false; c.drawImage(spr.cv, (size - spr.w * f) / 2, (size - spr.h * f) / 2, spr.w * f, spr.h * f);
+      const im = rimmed(spr), f = Math.min((size * 0.98) / im.w, (size * 0.98) / im.h, 3);
+      c.imageSmoothingEnabled = false; c.drawImage(im.cv, (size - im.w * f) / 2, (size - im.h * f) / 2, im.w * f, im.h * f);
       return el;
     }
     if (kind === 'enemy') {

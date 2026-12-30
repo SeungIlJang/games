@@ -611,7 +611,9 @@
       if (ui.sel && ui.sel.ref === sel.ref) select(null); else select(sel);
       return;
     }
-    if (ui.sel && ui.sel.kind === 'hero') { game.heroMove(p.x, p.y); return; }
+    // 건설지·탑이 먼저다: 영웅의 머리가 그 앞을 가려도 탑을 고를 수 있어야 한다
+    if (h && !h.dead && !heroSel && R.onHero(h, p.x, p.y)) { selectHero(); return; }
+    if (heroSel) { game.heroMove(p.x, p.y); return; }
     if (ui.sel) select(null);
   }
   function layout() {

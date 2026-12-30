@@ -7,12 +7,12 @@
  *   이 파일은 틀이다. tools/build-dist.js 가 배포본을 만들 때 아래 두 값을 채운다.
  *   개발 서버(http://localhost)에서는 등록하지 않는다(src/main.js).
  */
-const BUILD = "668a5479b0";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
+const BUILD = "f5bf9d7702";     // 배포본의 내용이 바뀌면 달라지는 꼬리표
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest?v=cd377de4a2",
-  "./icon-192.png?v=f52f0b37f6",
+  "./icon-192.png?v=19297ef015",
   "./styles.css?v=96566b42a6",
   "./src/util.js?v=2922d871b2",
   "./src/data-enemies.js?v=c0f5bb1b01",
@@ -25,11 +25,11 @@ const ASSETS = [
   "./src/engine.js?v=f4ec3ec79b",
   "./src/audio.js?v=a89cb2fc0e",
   "./src/save.js?v=46b2ce1aac",
-  "./src/art.js?v=3d8afe51aa",
-  "./src/render.js?v=eb3d1cbfa4",
+  "./src/art.js?v=f954061376",
+  "./src/render.js?v=077b27ca12",
   "./src/ui-core.js?v=a4fe7285c8",
   "./src/ui-story.js?v=985571cabd",
-  "./src/ui-stage.js?v=b509b58c14",
+  "./src/ui-stage.js?v=a2527251ce",
   "./src/ui-meta.js?v=1149582936",
   "./src/main.js?v=1155ac5003",
   "./icon-192.png",
